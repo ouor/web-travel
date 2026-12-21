@@ -15,6 +15,8 @@ def open_page(width, height, errors):
             args = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio']; o = dict(headless=True, args=args, viewport={'width': width, 'height': height}); prof = os.path.join(root, 'travel-browser-profile')
             try: c = p.chromium.launch_persistent_context(prof, channel='chrome', **o)
             except Exception: c = p.chromium.launch_persistent_context(prof + '-chromium', **o)
+            # Windows 에서는 headless 여도 마우스 잠금이 실제 커서를 가둔다. 앱은 실패하면 드래그 조작으로 넘어간다
+            c.add_init_script("Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('disabled in tests', 'NotSupportedError')); }")
             page = c.new_page(); page.on('pageerror', lambda e: errors.append(str(e))); page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
             try: yield page
             finally: c.close()
