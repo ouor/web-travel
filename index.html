@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>눈골마을</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23283a60'/><path d='M4 17 16 8l12 9v3H4z' fill='%23f3f6fb'/><path d='M8 20h16v6H8z' fill='%23b98a5c'/><path d='M14 21h4v5h-4z' fill='%23ffc06a'/></svg>" />
+</head>
+<body>
+  <canvas id="view" aria-label="걸어 다닐 수 있는 3D 풍경"></canvas>
+  <main id="intro">
+    <h1>눈골마을</h1>
+    <p id="lead">눈 내리는 산골 마을을 천천히 걸어 보세요.</p>
+    <button id="start" disabled>여는 중</button>
+    <div id="bar"><i></i></div>
+    <section><h2>맵</h2><div class="pick" id="maps"></div></section>
+    <section><h2>캐릭터</h2><div class="pick" id="chars"></div></section>
+    <dl class="desk"><div><dt>W A S D</dt><dd>걷기</dd></div><div><dt>Shift</dt><dd>달리기</dd></div><div><dt>Space</dt><dd>뛰기</dd></div><div><dt>마우스</dt><dd>둘러보기, 휠로 거리</dd></div></dl>
+    <p class="touch">왼쪽 화면을 밀어 걷고, 오른쪽 화면을 밀어 둘러보세요.</p>
+  </main>
+  <p id="place" aria-live="polite"></p>
+  <div id="hud" hidden>
+    <button data-act="menu"><kbd>V</kbd><span>맵과 캐릭터</span></button>
+    <button data-act="time"><kbd>T</kbd><span id="time">해질녘</span></button>
+    <button data-act="wave"><kbd>E</kbd><span>손 흔들기</span></button>
+    <button data-act="sit"><kbd>C</kbd><span>앉기</span></button>
+    <button data-act="sound"><kbd>M</kbd><span id="snd">소리 끄기</span></button>
+    <button data-act="hide"><kbd>H</kbd><span>화면만 보기</span></button>
+    <button data-act="jump" class="touch"><span>뛰기</span></button>
+  </div>
+  <div id="stick"><i></i></div>
+  <p id="msg" role="status"></p>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

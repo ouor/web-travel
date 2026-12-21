@@ -1,0 +1,10 @@
+node_modules
+dist
+
+# 재배포할 수 없는 캐릭터 파일은 로컬에만 둔다
+*.vrm
+
+# tools/shot.py 결과
+shots
+__pycache__
+.claude/worktrees
