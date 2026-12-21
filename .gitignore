@@ -8,3 +8,5 @@ dist
 shots
 __pycache__
 .claude/worktrees
+.cloudflare
+.wrangler

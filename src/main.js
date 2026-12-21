@@ -3,7 +3,7 @@ import '@fontsource/gowun-batang/700.css';
 import './style.css';
 import { Game } from './engine/game.js';
 import { MAPS } from './maps/index.js';
-import { CHARACTERS, fromFile } from './characters.js';
+import { CHARACTERS, fromFile, loadCharacterList } from './characters.js';
 
 const $ = (s) => document.querySelector(s), touch = matchMedia('(pointer: coarse)').matches, query = new URLSearchParams(location.search);
 const memory = { get: (k) => { try { return localStorage.getItem(`travel:${k}`); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(`travel:${k}`, v); } catch { /* 저장이 막힌 브라우저 */ } } };
@@ -44,11 +44,12 @@ addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f || busy) return; if (!/\.vrm$/i.test(f.name)) { say('VRM 파일만 불러올 수 있어요.'); return; } say('캐릭터를 불러오는 중이에요.'); const c = fromFile(f); work('캐릭터를 부르는 중', async () => { if (await openCharacter(c)) say(`${c.name}(으)로 바꿨어요.`); else CHARACTERS.splice(CHARACTERS.indexOf(c), 1); }); });
 
 async function boot() {
+  await loadCharacterList().catch((e) => console.error(e)); // 목록을 못 받아도 맵은 연다
   const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0], saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
   await Promise.allSettled([400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name)));
   game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#place').textContent = n; flash($('#place'), 2600); } });
   if (import.meta.env.DEV) window.dbg = devTools(game);
-  await work('여는 중', async () => { await openMap(first); if (c) await openCharacter(c); }); if (!c) say('characters 폴더에 VRM 파일을 넣거나 화면에 끌어다 놓아 주세요.');
+  await work('여는 중', async () => { await openMap(first); if (c) await openCharacter(c); }); if (!c) say('VRM 파일을 화면에 끌어다 놓으면 그 캐릭터로 걸을 수 있어요.');
   document.body.dataset.ready = game.world ? 'yes' : 'no';
 }
 /** 개발용: 콘솔이나 자동 점검에서 화면을 원하는 자리로 옮긴다 */
