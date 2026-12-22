@@ -1,8 +1,9 @@
 import { ICONS, button, timeIcon } from './icons.js';
 
 /** 소리 없이 되풀이하는 미리보기 영상. 움직임을 줄이는 설정이면 사진만 보여 준다 */
-export function clip(src) {
-  if (!src || matchMedia('(prefers-reduced-motion: reduce)').matches) return null; const v = document.createElement('video'); Object.assign(v, { src, muted: true, loop: true, playsInline: true, autoplay: true, disablePictureInPicture: true }); v.setAttribute('aria-hidden', 'true'); return v;
+export function clip(files) {
+  if (!files.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return null; const v = document.createElement('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, disablePictureInPicture: true }); v.setAttribute('aria-hidden', 'true');
+  for (const src of files) { const s = document.createElement('source'); s.src = src; s.type = src.includes('av1') ? 'video/mp4; codecs="av01.0.01M.08"' : 'video/mp4'; v.append(s); } return v; // 앞의 것을 못 틀면 다음 것을 받는다
 }
 /** Esc 로 여는 메뉴. 아래쪽 픽토그램 한 줄과, 고른 것 하나의 내용만 보여 준다 */
 export class Dock {
@@ -17,6 +18,12 @@ export class Dock {
   get open() { return !this.el.hidden; }
   show() { this.el.hidden = false; this.render(); this.tabs.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); }
   hide() { this.el.hidden = true; this.strip.replaceChildren(); }
+  /** 한꺼번에 움직이면 어지러우니 지금 맵과 가리킨 맵만 영상을 돌린다. 터치에서는 온전히 보이는 것만 */
+  preview(b, m, now, touch) {
+    let v = null; const play = () => { if (!v && (v = clip(m.preview))) b.append(v); const go = () => v?.isConnected && v.play().catch(() => {}); if (b.isConnected) go(); else requestAnimationFrame(go); }, stop = () => { v?.remove(); v = null; };
+    if (touch) { this.seen ??= new IntersectionObserver((all) => { for (const e of all) e.target[e.isIntersecting ? 'play' : 'stop']?.(); }, { root: this.strip, threshold: 0.95 }); Object.assign(b, { play, stop }); this.seen.observe(b); return; }
+    if (now) { play(); return; } for (const k of ['pointerenter', 'focus']) b.addEventListener(k, play); b.addEventListener('pointerleave', () => { if (document.activeElement !== b) stop(); }); b.addEventListener('blur', stop);
+  }
 
   render() {
     if (!this.open) return; const { api, tab } = this, s = api.state(), focus = document.activeElement?.dataset?.key;
@@ -34,7 +41,7 @@ export class Dock {
     const pair = (...x) => { const d = document.createElement('div'); d.append(...x); return d; }, sign = (svg) => { const i = document.createElement('span'); i.innerHTML = svg; return i; };
     this.extra.replaceChildren(...(this.tab === 'person' && s.who ? [pair(sign(ICONS.large), slider('size', '캐릭터 크기', -1, 1, Math.log2(s.size), (v) => api.size(2 ** (Math.abs(v) < 0.04 ? 0 : v))))] : []));
     const picture = (src, name) => { const b = button('', name); if (src) { const i = new Image(); i.src = src; i.alt = ''; i.draggable = false; b.append(i); } else b.textContent = name[0]; return b; };
-    if (this.tab === 'map') this.strip.replaceChildren(...api.maps.map((m) => { const b = item(`map:${m.id}`, named(picture(m.thumb, m.name), m.name, m === s.map), m === s.map); const v = clip(m.preview); if (v) b.append(v); b.onclick = () => (m === s.map ? api.close() : api.pickMap(m)); return b; }));
+    if (this.tab === 'map') this.strip.replaceChildren(...api.maps.map((m) => { const b = item(`map:${m.id}`, named(picture(m.thumb, m.name), m.name, m === s.map), m === s.map); this.preview(b, m, m === s.map, s.touch); b.onclick = () => (m === s.map ? api.close() : api.pickMap(m)); return b; }));
     else if (this.tab === 'person') this.strip.replaceChildren(...api.characters.map((c) => { const b = item(`who:${c.id}`, named(picture(c.face, c.name), c.name, c === s.who), c === s.who); b.classList.toggle('busy', c === s.wanted); b.onclick = () => c !== s.who && api.pickCharacter(c); return b; }), item('who:+', button(ICONS.personAdd, '내 VRM 파일 고르기', () => this.file.click())));
     else if (this.tab === 'time') this.strip.replaceChildren(...s.times.map((t) => item(`time:${t.id}`, button(timeIcon(t), t.label, () => { api.pickTime(t); this.render(); }), t === s.time)));
     else {

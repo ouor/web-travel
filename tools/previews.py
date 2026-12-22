@@ -1,4 +1,4 @@
-"""맵 선택 화면에 도는 미리보기 영상(src/maps/<id>/preview.webm)을 만든다.  python tools/previews.py [맵 id ...] [--port 5273]
+"""맵 선택 화면에 도는 미리보기 영상(src/maps/<id>/preview.av1.mp4, 못 트는 기기용 preview.h264.mp4)을 만든다.  python tools/previews.py [맵 id ...] [--port 5273]
 
 첫 화면 카메라로 시작해 SHOTS 의 자리들을 잇는다. 실시간 녹화가 아니라 한 장씩 그리므로 PC 가 바빠도 끊기지 않는다.
 SHOTS: (x, z, yaw, pitch, 시간대, y, 주소에 붙일 값). yaw 0 이면 북쪽(-z)을 보며, 그 방향으로 천천히 나아간다. 적지 않은 맵은 첫 화면만 찍는다.
@@ -30,5 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 for f in page.evaluate(JS, [shot, int(FPS * SEC), FPS]): open(os.path.join(d, f'{k:04}.jpg'), 'wb').write(base64.b64decode(f)); k += 1
             done.append((m, d)); print(m, k, '장', flush=True)
     for m, d in done: # 다 찍은 뒤 저장한다. 도중에 파일이 바뀌면 개발 서버가 페이지를 새로 고친다
-        out = os.path.abspath(f'src/maps/{m}/preview.webm'); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(d, '%04d.jpg'), '-c:v', 'libvpx-vp9', '-crf', '36', '-b:v', '0', '-pix_fmt', 'yuv420p', '-row-mt', '1', '-cpu-used', '2', '-an', out], check=True); print(out, f'{os.path.getsize(out) / 1024:.0f}KB', flush=True)
+        # 색 범위를 표준(tv)으로 맞춘다. JPEG 의 넓은 범위를 그대로 넣으면 브라우저가 해독하지 못한다
+        head = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(d, '%04d.jpg'), '-vf', 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an']
+        for k, codec in {'av1': ['-c:v', 'libsvtav1', '-crf', '38', '-preset', '4'], 'h264': ['-c:v', 'libx264', '-crf', '28', '-preset', 'veryslow']}.items():
+            out = os.path.abspath(f'src/maps/{m}/preview.{k}.mp4'); subprocess.run([*head, *codec, out], check=True, stderr=subprocess.DEVNULL); print(m, k, f'{os.path.getsize(out) / 1024:.0f}KB', flush=True)
 print('errors:', errors)
