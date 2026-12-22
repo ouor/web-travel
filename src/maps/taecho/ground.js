@@ -21,7 +21,7 @@ export function buildGround(world, uni) {
   const at = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(Nn, 4, true), aA: new THREE.BufferAttribute(A, 4, true), aB: new THREE.BufferAttribute(B, 4, true) };
   const mat = patched(world, uni, 'ground', {}, { vcommon: 'attribute vec4 aA,aB;varying vec4 vA;varying vec4 vB;', vert: 'vA=aA;vB=aB;', common: `varying vec4 vA;varying vec4 vB;${SOIL}float gW;vec3 gN;`,
     body: `{vec3 wn=toWorld(normal);float dist=length(vWP-cameraPosition),far=smoothstep(20.,120.,dist);vec3 c,bp,W=triW(wn);float ro;soil(vWP,vA,vB.xyz,far,c,ro,bp,gW,W);
- vec4 pt=texture2D(uN,vWP.xz*vec2(.35,.09)+.2);float pa=vB.w*vA.x*smoothstep(.3,.62,pt.r+vB.w*.22);c=mix(c,vec3(.235,.235,.055)*(.72+.5*pt.g),pa*.72);bp*=1.-.45*pa;
+ vec4 pt=texture2D(uN,vWP.xz*vec2(.35,.09)+.2);float pa=vB.w*vA.x*smoothstep(.3,.62,pt.r+vB.w*.22);c=mix(c,vec3(.215,.215,.052)*(.72+.5*pt.g),pa*.5);bp*=1.-.45*pa;
  float sea=smoothstep(.25,-.5,vWP.y);c=mix(c,vec3(.10,.085,.055),sea*.7);diffuseColor.rgb=c;roughnessFactor=ro;gN=normalize(wn-bp*mix(1.05,.35,far));normal=normalize((viewMatrix*vec4(gN,0.)).xyz);
  vec4 hv=texture2D(uN,vWP.xz*.31);diffuseColor.rgb*=.80+.4*smoothstep(.25,.75,hv.g);}`,
     out: 'if(gW>.05){vec3 V=normalize(vWP-cameraPosition),R=reflect(V,gN);R.y=abs(R.y);float f=pow(1.-max(dot(-V,gN),0.),4.);outgoingLight+=mix(gLo,gHi,smoothstep(0.,.8,R.y))*(.02+.34*f)*gW;}outgoingLight=min(outgoingLight,vec3(1.));' });

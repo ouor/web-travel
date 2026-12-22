@@ -39,13 +39,13 @@ float cloudD(vec2 q){vec4 a=texture2D(uN,q*.019+vec2(uTime*.0005,0.));vec4 b=tex
 vec3 sky(vec3 r){
  float y=max(r.y,0.),s=max(dot(r,gSD),0.),day=1.-gK.z;vec3 A=air(r);
  vec3 c=mix(gLo,gHi,pow(smoothstep(0.,.72,y),.7));c+=gGlow*(pow(s,5.)*.20+pow(s,34.)*.30+pow(s,220.)*.5)*day;
- vec2 q=r.xz/(y+.085);float d=cloudD(q),k=smoothstep(1.-gK.x-.04,1.-gK.x+.11,d)*smoothstep(.0,.07,y)*(1.-.8*pow(s,90.)*day),thick=smoothstep(1.-gK.x+.02,1.-gK.x+.30,d);
+ vec2 q=r.xz/(y+.085);float d=cloudD(q),k=smoothstep(1.-gK.x-.03,1.-gK.x+.075,d)*smoothstep(.0,.07,y)*(1.-.8*pow(s,90.)*day),thick=smoothstep(1.-gK.x+.02,1.-gK.x+.30,d);
  if(gK.y>.01){vec3 p=r*190.,c0=floor(p);float h=hh(c0);c+=step(.9965,h)*smoothstep(.5,.06,length(fract(p)-.5))*gK.y*(.45+1.1*fract(h*917.))*(.65+.35*sin(uTime*2.+h*900.))*vec3(.92,.96,1.15)*(1.-k)*smoothstep(.02,.22,y);
   float mw=1.-abs(dot(r,normalize(vec3(.75,.35,.55))));c+=vec3(.10,.11,.17)*pow(mw,7.)*texture2D(uN,r.xz*.9+r.y).r*gK.y*(1.-k)*smoothstep(.05,.3,y);}
  float mc=dot(r,uMD.xyz);if(uMD.w>0.){vec3 a=normalize(cross(uMD.xyz,vec3(0.,1.,0.))),b=cross(a,uMD.xyz);vec2 m=vec2(dot(r,a),dot(r,b))/.098;float l=length(m);if(mc>0.&&l<1.02){float z=sqrt(max(0.,1.-l*l));vec3 n=vec3(m,z);vec4 t=texture2D(uN,m*.21+.3),t2=texture2D(uN,m*.55+.1);float lit=smoothstep(-.06,.5,dot(n,normalize(vec3(-.62,.28,.62)))+(t2.b-.5)*.24);float al=.55+.55*smoothstep(.35,.7,t.r)-.25*smoothstep(.62,.8,t2.b);c=mix(c,mix(c,vec3(1.,.95,.86)*al*lit*1.05+c*.35*(1.-lit),uMD.w),smoothstep(1.01,.985,l)*(1.-k*.72)*smoothstep(.0,.1,y));}c+=vec3(.30,.33,.42)*pow(max(mc,0.),90.)*.35*uMD.w*gK.z;}
  if(uMe.w>0.){vec3 o=r-uMe.xyz;float t=clamp(dot(o,-uMv),0.,.16);float e=length(o+uMv*t);c+=vec3(1.5,1.35,1.05)*smoothstep(.0022*(1.-t*4.5),.0,e)*exp(-t*16.)*uMe.w*(1.-k);}
  c+=gGlow*smoothstep(.99955,.99985,s)*5.*day*(1.-k*.55);
- vec2 g=normalize(gSD.xz+1e-4)*.55;float d2=cloudD(q+g),li=clamp(.40+(d-d2)*5.,0.,1.);
+ vec2 g=normalize(gSD.xz+1e-4)*.55;float d2=cloudD(q+g),li=clamp(.42+(d-d2)*6.5,0.,1.);
  vec3 cc=mix(gCS,gCL,li*(1.-thick*.55));cc+=gGlow*pow(s,6.)*(1.-thick)*.55*day;cc=mix(cc,A,smoothstep(.22,.0,y)*.5);
  c=mix(c,cc,k*.9);
  float v=1.-smoothstep(.0,.5,length((r.xz/max(length(r.xz),.01)-normalize(vec2(${VOLCANO.x}.,${VOLCANO.z}.))))*2.2);c+=vec3(.55,.13,.03)*uVo.x*v*v*(exp(-abs(y-.13)*13.)*(.55+.9*k)+.25*exp(-y*9.));c+=vec3(.5,.55,.8)*uVo.y*v*exp(-abs(y-.17)*14.);
@@ -75,13 +75,13 @@ void soil(vec3 P,vec4 z,vec3 q,float far,out vec3 col,out float rough,out vec3 b
  vec3 g1=triN(P*.93,W,0.),g2=triN(P*.27,W,.5),g3=triN(P*2.7,W,.35);
  col=mix(vec3(.085,.066,.052),vec3(.20,.155,.115),b.r*.5+fine*.5);col=mix(col,vec3(.25,.15,.075),cut(.32,a.g,.2)*.55);rough=.95;bump=g1*.9+g3*.5;
  float lv=cut(q.x,n*.6+b.b*.4,.10);vec3 lc=mix(vec3(.022,.021,.024),vec3(.088,.074,.070),c.g*.6+fine*.4);lc=mix(lc,vec3(.15,.075,.042),smoothstep(.56,.86,b.r*.6+a.g*.4)*.75);lc*=.55+.75*smoothstep(.2,.7,c.b);col=mix(col,lc,lv);bump=mix(bump,g1*1.9+g2*1.5+g3*.9,lv);rough=mix(rough,.8,lv);
- float ru=cut(z.z,b.r*.5+a.g*.3+c.g*.2,.14);vec3 rc=mix(vec3(.125,.028,.014),vec3(.29,.085,.030),c.r*.5+fine*.5);rc=mix(rc,vec3(.37,.225,.085),smoothstep(.55,.75,a.r*.4+b.g*.6)*.75);col=mix(col,rc*(.6+.6*smoothstep(.25,.65,c.b)),ru*.93);
+ float ru=cut(z.z,b.r*.5+a.g*.3+c.g*.2,.14);vec3 rc=mix(vec3(.098,.029,.017),vec3(.215,.076,.034),c.r*.5+fine*.5);rc=mix(rc,vec3(.29,.185,.080),smoothstep(.52,.72,a.r*.4+b.g*.6)*.75);col=mix(col,rc*(.6+.6*smoothstep(.25,.65,c.b)),ru*.93);
  float s=cut(z.y,b.g*.5+c.b*.5,.16);vec3 sc=mix(vec3(.37,.345,.32),vec3(.60,.565,.515),smoothstep(.25,.75,c.b*.6+fine*.4));sc=mix(sc,vec3(.44,.29,.18),smoothstep(.52,.78,b.r*.6+c.r*.4)*.5);col=mix(col,sc,s);bump=mix(bump,triN(P*.62,W,1.)*1.6+g3*.6,s);rough=mix(rough,.72,s);
  float su=cut(z.w,b.b*.45+c.b*.35+fine*.2,.13);vec3 yc=mix(vec3(.42,.28,.045),vec3(.68,.55,.13),c.b*.6+fine*.4);yc=mix(yc,vec3(.62,.58,.40),smoothstep(.62,.85,b.g)*.7);col=mix(col,yc,su*.95);bump=mix(bump,triN(P*1.3,W,1.)*2.,su);
  float m=cut(z.x,b.g*.45+c.r*.35+a.g*.2,.17)*W.y;vec3 mc=mix(vec3(.048,.052,.012),vec3(.172,.168,.030),b.r*.45+c.g*.35+fine*.2);mc=mix(mc,vec3(.23,.225,.042),smoothstep(.56,.8,a.r*.55+b.b*.45)*.85);mc=mix(mc,vec3(.095,.066,.024),smoothstep(.60,.80,b.g*.6+a.g*.4)*.7);
  float h=q.z+(b.r-.5)*.34+(c.g-.5)*.14;mc=mix(mc,vec3(.30,.205,.03),smoothstep(.22,.42,h));mc=mix(mc,vec3(.36,.125,.022),smoothstep(.45,.62,h));mc=mix(mc,vec3(.175,.055,.036),smoothstep(.80,.97,h));
  float curl=smoothstep(.44,.5,c.b)*smoothstep(.60,.5,c.b);mc*=.78+.42*smoothstep(.3,.7,c.b)-.22*curl;col=mix(col,mc,m);bump=mix(bump,triN(P*.62,W,1.)*.75+g3*.28+g2*.4,m);rough=mix(rough,.66,m);
- wetK=clamp(q.y*1.35-.1+(b.g-.5)*.55,0.,1.)*W.y;col*=1.-.38*wetK*(1.-s*.5);rough=mix(rough,.5,wetK);bump*=1.-.5*wetK;}`;
+ wetK=clamp(q.y*1.35-.1+(b.g-.5)*.55,0.,1.)*W.y;col*=1.-.38*wetK*(1.-s*.5);rough=mix(rough,.7,wetK);bump*=1.-.5*wetK;}`;
 
 /** 시간대마다 다른 구름빛과 달. 엔진의 시간대 값에 없는 것만 따로 섞는다 */
 export const MORE = {

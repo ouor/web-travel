@@ -85,7 +85,7 @@ function raw(x, z) {
   }
   if (z > 14) y += ss(15, 58, z) * (15 + 6 * (n1 - 0.5)) * (0.7 + 0.5 * n2);
   const dk = Math.hypot(x - KNOLL.x, (z - KNOLL.z) * 1.1); if (dk < 13) y = lerp(y, 12.6 + (n2 - 0.5) * 0.5, 1 - ss(2.6, 12, dk));
-  if (eb > 0.78) { const land = ss(1, 13, sd) * (0.34 + 0.66 * ss(22, 75, sd)); y += land * (19 * ss(0.79, 0.95, eb + (n1 - 0.5) * 0.07 + (n2 - 0.5) * 0.05 - ridge(x * 0.05, z * 0.05, 3) * 0.03 + 0.018) * (0.8 + 0.4 * n2)); if (eb > 0.95) { const m = ss(0.98, 4, eb), rg = ridge(x * 0.0052 + 3, z * 0.0052, 5); y += ss(0, 90, sd) * (m * (14 + 150 * rg * rg) + ss(0.95, 1.2, eb) * (fb(x * 0.03, z * 0.03, 4) - 0.5) * 14); } }
+  if (eb > 0.78) { const land = ss(1, 13, sd) * (0.34 + 0.66 * ss(22, 75, sd)); y += land * (19 * ss(0.79, 0.95, eb + (n1 - 0.5) * 0.07 + (n2 - 0.5) * 0.05 - ridge(x * 0.05, z * 0.05, 3) * 0.03 + 0.018) * (0.8 + 0.4 * n2)); if (eb > 0.95) { const m = ss(0.98, 4, eb), rg = ridge(x * 0.0052 + 3, z * 0.0052, 4); y += ss(0, 90, sd) * (m * (14 + 150 * rg * rg) + ss(0.95, 1.2, eb) * (fb(x * 0.03, z * 0.03, 4) - 0.5) * 14); } }
   if (sd < 6) { const o = Math.max(0, -sd); y = Math.min(y, 0.12 + Math.max(0, sd) * 1.6 + ss(0, 6, sd) * 30) - o * 0.045 - ss(16, 60, o) * 11 + (sd < 0 ? (n2 - 0.5) * 0.35 * ss(0, 6, o) : 0); }
   const gd = Math.hypot(x - GEYSER.x, z - GEYSER.z); if (gd < 8) y += GEYSER.h * Math.exp(-((gd / 2.1) ** 2)) - 0.35 * Math.exp(-((gd / 0.45) ** 2)) + 0.22 * (1 - ss(2.5, 6.5, gd));
   TERRACES.forEach((t, k) => { // 계단 밑의 비탈
