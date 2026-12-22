@@ -101,7 +101,7 @@ export function boat(s, x, z, { ry = 0, load = 'coal', y = WL, name = 'boat', L 
   else if (load === 'cotton') { let k = 0; for (let X = h0 + 0.55; X < h1 - 0.4; X += 0.98) { for (const Z of [-0.45, 0.45]) bale(s, G, X + r() * 0.05, -0.05, Z, (r() - 0.5) * 0.08); if (k++ % 4 < 3) bale(s, G, X + 0.1, 0.62, (r() - 0.5) * 0.3, (r() - 0.5) * 0.2, 0.96); } }
   const col = (a, b, t) => { const c = Math.cos(ry), q = Math.sin(ry), X = (a + b) / 2; s.world.addBox(x + X * c, z - X * q, (b - a) / 2, W, ry, y + t, y - 1.4); }; col(-L / 2, x0 - 0.05, 0.12); col(x0 - 0.05, x1, 1.54); col(x1, h1, load === 'empty' ? 0.05 : 0.95); col(h1, L / 2 - 0.4, 0.66);
   if (smoke) s.smokes.push({ p: V3(x0 + 0.7, 2.55, 0.45).applyMatrix4(new THREE.Matrix4().fromArray(G.e)), k: 0.24, d: 0.3 });
-  s.many('fend', (g) => g.lathe(m.rope, 0, 0, 0, [[0.03, 0], [0.09, 0.05], [0.1, 0.3], [0.05, 0.36]], 8)); for (const X of [-L * 0.2, L * 0.15]) for (const q of [-1, 1]) G.lathe(m.rope, X, 0.05, q * (W + 0.1), [[0.02, 0], [0.09, 0.05], [0.1, 0.34], [0.03, 0.4]], 8);
+  s.many('fend', (g) => g.lathe(m.rope, 0, 0, 0, [[0.03, 0], [0.09, 0.05], [0.1, 0.3], [0.05, 0.36]], 8), { cast: false, cell: 64 }); for (const X of [-L * 0.2, L * 0.15]) for (const q of [-1, 1]) G.lathe(m.rope, X, 0.05, q * (W + 0.1), [[0.02, 0], [0.09, 0.05], [0.1, 0.34], [0.03, 0.4]], 8);
 }
 /** 면화 뭉치. 삼베로 싸서 쇠띠로 죄었다 */
 /** 솜 가마니. 눌러 담아 배가 부르고 쇠띠가 파고든다. 터진 솔기로 솜이 비어져 나오고, 자루에는 먹으로 찍은 표가 있다 */
