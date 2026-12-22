@@ -8,7 +8,7 @@ const TUNE = [[2, 74], [1, 76], [1, 79], [2, 81], [2, 79], [1, 76], [1, 74], [2,
 export function buildSound(ctx, drum) {
   const { world, stalls } = ctx, st = { tod: 'night', lamp: 1 }, r = world.r, near = (p, x, z, R) => clamp(1 - Math.hypot(p.x - x, p.z - z) / R) ** 1.6;
   const lane = (p) => clamp(1 - Math.hypot(Math.max(0, Math.abs(p.x) - 5), Math.max(0, 12 - p.z, p.z - 54)) / 48) ** 1.7, murmur = (t, a) => 0.72 + 0.28 * Math.sin(t * 0.9 + a) * Math.sin(t * 0.37 + a * 2);
-  world.noise({ type: 'bandpass', f: 430, q: 0.9, gain: (p, t) => (0.02 + 0.13 * Math.max(lane(p), near(p, drum.x, drum.z, 40) * 0.9)) * murmur(t, 0) }); world.noise({ type: 'bandpass', f: 950, q: 1.6, gain: (p, t) => 0.055 * lane(p) * murmur(t, 2) });
+  world.noise({ type: 'bandpass', f: 430, q: 0.9, gain: (p, t) => (0.02 + 0.13 * Math.max(lane(p), near(p, drum.x, drum.z, 40) * 0.9)) * murmur(t, 0) * world.folk.visible }); world.noise({ type: 'bandpass', f: 950, q: 1.6, gain: (p, t) => 0.055 * lane(p) * murmur(t, 2) * world.folk.visible });
   world.noise({ type: 'bandpass', f: 5200, q: 5, gain: (p) => (st.tod === 'day' ? 0.035 + 0.03 * clamp(p.z / 90) : 0.004) }); world.noise({ type: 'bandpass', f: 3900, q: 14, gain: (p, t) => (st.tod === 'day' ? 0.02 : 0.05 * (0.55 + 0.45 * Math.sin(t * 2.1))) * (1 - 0.7 * lane(p)) });
   world.noise({ type: 'highpass', f: 5200, q: 0.5, gain: (p) => Math.min(0.035, stalls.reduce((a, s) => a + (s.hot ? near(p, s.x, s.z, 6) * 0.022 : 0), 0)) }); // 철판 지글거리는 소리
   let beat = -1, i = 0, wait = 0, frog = 1, chirp = 2, voice = 3;

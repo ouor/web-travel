@@ -97,9 +97,9 @@ export function buildPeople(k) {
   // ── 그리기 묶음
   const groups = KIND.map((q, i) => {
     const list = all.filter((p) => p.kind === i); if (!list.length) return null; const g = bodyGeometry(look, q), n = list.length, attr = (name, s, fn) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); if (fn) list.forEach((p, j) => fn(p).toArray(a.array, j * s)); g.setAttribute(name, a); return a; };
-    for (const c of [0, 1, 2]) attr(`iC${c}`, 3, (p) => new THREE.Color(p.cols[c])); const pose = attr('iPose', 4), ex = attr('iX', 2), m = new THREE.InstancedMesh(g, look.people, n); m.frustumCulled = false; world.scene.add(m); return { list, m, pose, ex };
+    for (const c of [0, 1, 2]) attr(`iC${c}`, 3, (p) => new THREE.Color(p.cols[c])); const pose = attr('iPose', 4), ex = attr('iX', 2), m = new THREE.InstancedMesh(g, look.people, n); m.frustumCulled = false; world.folk.add(m); return { list, m, pose, ex };
   }).filter(Boolean);
-  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 0.95).rotateX(-E), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 v;attribute float iF;varying float f;void main(){v=uv-.5;f=iF;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;varying float f;void main(){float d=dot(v,v)*4.;gl_FragColor=vec4(0.,0.,0.,.62*f*exp(-d*5.)*smoothstep(1.,.6,d));}' }), all.length); const sf = new THREE.InstancedBufferAttribute(new Float32Array(all.length), 1); shade.geometry.setAttribute('iF', sf); shade.frustumCulled = false; shade.renderOrder = 2; world.scene.add(shade);
+  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 0.95).rotateX(-E), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 v;attribute float iF;varying float f;void main(){v=uv-.5;f=iF;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;varying float f;void main(){float d=dot(v,v)*4.;gl_FragColor=vec4(0.,0.,0.,.62*f*exp(-d*5.)*smoothstep(1.,.6,d));}' }), all.length); const sf = new THREE.InstancedBufferAttribute(new Float32Array(all.length), 1); shade.geometry.setAttribute('iF', sf); shade.frustumCulled = false; shade.renderOrder = 2; world.folk.add(shade);
 
   // ── 움직임
   const q = { x: 0, z: 0 }, movers = all.filter((p) => p.role === 'rider' || p.role === 'walker'), use = (k.gateUse = new Float32Array(GATE.n));
@@ -140,7 +140,8 @@ export function buildPeople(k) {
   });
 
   const m = new THREE.Matrix4(), rot = new THREE.Matrix4(), v = V3(); let step = 0, began = false;
-  world.onUpdate(({ dt: raw, time, player, sound, live, timeOfDay }) => {
+  world.onUpdate(({ dt: raw, time, player, sound, live, timeOfDay, people }) => {
+    if (!people) { use.fill(0); return; }
     const last = timeOfDay === 'last', dt = Math.min(raw, 0.05); if (!began) { began = true; begin(last); }
     if (dt > 0) { use.fill(0); movers.forEach((p, i) => {
       p.alive = p.rank < (last ? 0.2 : 1); if (!p.alive && (p.mode === 'walk' || p.mode === 'queue')) { drop(p); p.wait = 0; p.mode = 'leave'; } think(p, dt, player, i); if (p.mode !== 'leave' && p.mode !== 'off') p.fade = Math.min(1, p.fade + dt * 1.6);
@@ -156,5 +157,5 @@ export function buildPeople(k) {
     } shade.instanceMatrix.needsUpdate = sf.needsUpdate = true;
     if (live && (step -= dt) <= 0) { step = 0.11; const p = pick(movers), d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z) + Math.abs(p.y - player.pos.y) * 3; if (p.gait > 0.6 && d < 9) { sound.burst(rnd(260, 420), 0.07, 0.07 * (1 - d / 9)); sound.burst(rnd(1500, 2600), 0.03, 0.03 * (1 - d / 9)); } } // 가까운 사람의 발소리
   });
-  k.people = all; k.crowd = (pos) => movers.reduce((a, p) => a + (p.fade > 0.5 && Math.abs(p.y - pos.y) < 2 ? clamp(1 - Math.hypot(p.x - pos.x, p.z - pos.z) / 18) : 0), 0);
+  k.people = all; k.crowd = (pos) => !world.folk.visible ? 0 : movers.reduce((a, p) => a + (p.fade > 0.5 && Math.abs(p.y - pos.y) < 2 ? clamp(1 - Math.hypot(p.x - pos.x, p.z - pos.z) / 18) : 0), 0);
 }

@@ -55,8 +55,8 @@ export function buildPeople(site) {
   for (let i = 0; i < 16; i++) base({ ax: 'x', s: r.range(PLAZA.x0 + 3, PLAZA.x1 - 2), d: r() < 0.5 ? 1 : -1, lane: r.range(-41, -29), lo: PLAZA.x0 + 2, hi: PLAZA.x1 - 1, bounce: true, plaza: true, v0: r.range(0.7, 1.2) });
 
   const mat = peopleMat(), C = new THREE.Color(); for (const p of list) { p.top = C.set(r.pick(TOP)).toArray(); p.bot = C.set(r.pick(BOT)).toArray(); p.mix = [r(), r(), r()]; }
-  const sets = [0, 1, 2].map((k) => new Herd(world.scene, body(k), mat, list.filter((p) => p.kind === k), { aTop: (p) => p.top, aBot: (p) => p.bot, aMix: (p) => p.mix, aW: (p) => [p.ph, p.amt, k === 0 ? p.phone : 0] }, { far: 190, shadow: 40, close: 1.7 }));
-  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.34, 14).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float a=max(0.,1.-length(u));gl_FragColor=vec4(0.,0.,0.,a*.6);}' }), list.length); dots.frustumCulled = false; dots.renderOrder = 2; world.scene.add(dots);
+  const sets = [0, 1, 2].map((k) => new Herd(world.folk, body(k), mat, list.filter((p) => p.kind === k), { aTop: (p) => p.top, aBot: (p) => p.bot, aMix: (p) => p.mix, aW: (p) => [p.ph, p.amt, k === 0 ? p.phone : 0] }, { far: 190, shadow: 40, close: 1.7 }));
+  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.34, 14).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float a=max(0.,1.-length(u));gl_FragColor=vec4(0.,0.,0.,a*.6);}' }), list.length); dots.frustumCulled = false; dots.renderOrder = 2; world.folk.add(dots);
 
   /** 연석 앞에 다다랐는데 지금 건널 수 없으면 참. gap: 사람마다 다른 멈춤 거리 */
   const at = (p, line) => { const g = (line - p.d * p.gap - p.s) * p.d; return g > -0.15 && g < 0.25; };
@@ -78,7 +78,8 @@ export function buildPeople(site) {
     list.forEach((p, i) => dots.setMatrixAt(i, mx.makeTranslation(p.x, p.y + 0.02, p.z))); dots.instanceMatrix.needsUpdate = true;
   };
   const pose = (p) => mx.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(Y, p.yaw), sc.setScalar(p.sc));
-  world.onUpdate(({ dt, player, live, camera }) => {
+  world.onUpdate(({ dt, player, live, camera, people }) => {
+    if (!people) return;
     update(Math.min(dt, 0.05), live ? player.pos : null); for (const h of sets) h.update(camera, pose); if (!live) return; const P = player.pos;
     for (const p of list) { const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz); if (d < 0.42 && d > 1e-4 && Math.abs(P.y - p.y) < 1) { P.x = p.x + (dx / d) * 0.42; P.z = p.z + (dz / d) * 0.42; } }
   });

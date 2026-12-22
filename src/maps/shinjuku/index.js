@@ -27,7 +27,7 @@ export default {
   title: { from: [-61.5, -4.15, 3.2], to: [-46, -4.55, -3.4] },
   times: ['rush', 'last'],
   lighting: {
-    rush: { ...INDOOR, label: '퇴근길', icon: 'crowd', toon: 0.52, hs: 0xfffcf2, hg: 0xd6d2c8, hi: 0.92, exp: 1.0, lamp: 1 },
+    rush: { ...INDOOR, label: '퇴근길', icon: 'dusk', toon: 0.52, hs: 0xfffcf2, hg: 0xd6d2c8, hi: 0.92, exp: 1.0, lamp: 1 },
     last: { ...INDOOR, label: '막차', icon: 'night', toon: 0.4, hs: 0xe9f0ea, hg: 0x9c9a98, hi: 0.62, exp: 1.02, lamp: 0.55 },
   },
   weather: { snow: 0, wind: 0, breath: false },

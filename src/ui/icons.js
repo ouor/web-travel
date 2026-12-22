@@ -20,9 +20,11 @@ import settings from 'lucide-static/icons/settings.svg?raw';
 import sound from 'lucide-static/icons/volume-2.svg?raw';
 import mute from 'lucide-static/icons/volume-x.svg?raw';
 
-export const ICONS = { armchair, close, hand, jump, map, menu, mouse, mute, person, personAdd, play, pointer, settings, sound };
+/** 사람 숨김: Lucide 의 off 아이콘처럼 빗금을 긋는다 */
+const crowdOff = crowd.replace('</svg>', '<path d="m2 2 20 20"/></svg>');
+export const ICONS = { armchair, close, crowd, crowdOff, hand, jump, map, menu, mouse, mute, person, personAdd, play, pointer, settings, sound };
 /** 시간대의 icon 값. 맵의 lighting 에서 icon 으로 정하고, 없으면 id 나 base 를 쓴다 */
-export const TIME_ICONS = { day, dusk, night, dawn, morning: dawn, fog, crowd };
+export const TIME_ICONS = { day, dusk, night, dawn, morning: dawn, fog };
 export const timeIcon = (t) => TIME_ICONS[t.id] ?? TIME_ICONS[t.icon] ?? day;
 
 /** 픽토그램 버튼. 글자는 화면에 보이지 않고 화면 읽기 프로그램에만 전한다 */

@@ -36,6 +36,8 @@ export class World {
   constructor(def, materials) {
     this.def = def; this.m = materials; this.seed(def.seed ?? 1);
     this.scene = new THREE.Group(); this.scene.name = `map:${def.id}`;
+    /** 오가는 사람들. 기본은 숨김이고 설정에서 켠다. 맵은 사람을 scene 대신 여기에 넣는다 */
+    this.folk = new THREE.Group(); this.folk.visible = false; this.scene.add(this.folk);
     this.height = def.height; this.snow = def.snow ?? 1;
     U.uCover.value = this.snow; materials.snow.visible = materials.ice.visible = this.snow > 0; // 눈 없는 맵에서는 부품에 딸린 눈덩이·고드름을 감춘다
     this.roads = def.roads ?? [];
@@ -43,7 +45,7 @@ export class World {
     /** 등불 {p, i 세기, c 색, r 번짐} / 연기 위치 / 모닥불 위치 / 물소리 거리 함수 / 미리 찍힌 발자국 */
     this.lights = []; this.smokes = []; this.fires = []; this.waters = []; this.footprints = [];
     this.floors = []; // (x,z) => 높이: 다리·얼음처럼 지형 위에 덧댄 바닥
-    this.updaters = []; this.noises = []; this.owned = []; this.cells = new Map(); this.camCells = new Map();
+    this.updaters = []; this.noises = []; this.owned = []; this.cells = new Map(); this.camCells = new Map(); this.folkCells = new Map();
     const icicle = new THREE.ConeGeometry(1, 1, 7, 1, true); icicle.rotateX(Math.PI); icicle.translate(0, -0.5, 0);
     const straw = new THREE.ConeGeometry(0.02, 1, 4, 1, true); straw.translate(0, 0.5, 0);
     this.inst = { rock: new Inst(rockGeo(3, 1, 0.3), materials.stone, false, 16), icicle: new Inst(icicle, materials.ice, false, 20), straw: new Inst(straw, materials.straw, false, 20) };
@@ -56,17 +58,19 @@ export class World {
   register(shape, x, z, r, cells = this.cells) { for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) { const k = key(a, b); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(shape); } }
   addBox = (x, z, hx, hz, rot, top, bottom = -1e9) => this.register(boxShape(x, z, hx, hz, rot, top, bottom), x, z, Math.hypot(hx, hz) + 0.4);
   addCyl = (x, z, r, top) => this.register(cylinderShape(x, z, r, top), x, z, r + 0.4);
+  /** 서 있는 사람의 충돌. 사람을 켰을 때만 막는다 */
+  addFolk = (x, z, r, top) => this.register(cylinderShape(x, z, r, top), x, z, r + 0.4, this.folkCells);
   /** 지붕·천장처럼 카메라만 막는 상자. y0~y1 은 아래·위 높이(둘째 인자는 쓰지 않는다) */
   camBox = (x, _y, z, hx, hz, rot, y0, y1) => this.register(boxShape(x, z, hx, hz, rot, y1, y0), x, z, Math.hypot(hx, hz) + 0.4, this.camCells);
   /** 끊이지 않는 배경음. type: lowpass|bandpass|highpass, f 주파수, q 폭, gain(pos, time) => 0~0.2 */
   noise(o) { this.noises.push(o); }
-  /** 매 프레임 호출. fn({ dt, time, player, live, trail, sound, parts, camera, T(현재 시간대 값) }) */
+  /** 매 프레임 호출. fn({ dt, time, player, live, trail, sound, parts, camera, T(현재 시간대 값), people(사람을 켰는지) }) */
   onUpdate(fn) { this.updaters.push(fn); }
   /** 맵이 직접 만든 텍스처·재질 등, 맵과 함께 버릴 것 */
   own(resource) { this.owned.push(resource); return resource; }
 
   // ── 조회
-  near = (x, z) => this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || NONE;
+  near = (x, z) => { const k = key(Math.floor(x / CELL), Math.floor(z / CELL)), a = this.cells.get(k) || NONE, f = this.folk.visible && this.folkCells.get(k); return f ? [...a, ...f] : a; };
   nearCam = (x, z) => this.camCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || NONE;
   /** 지형과 floors 를 합친 바닥. below 보다 높은 층은 무시한다 */
   floorAt = (x, z, below = 1e9) => { let g = this.height(x, z); for (const f of this.floors) { const v = f(x, z); if (v > g && v <= below) g = v; } return g; };

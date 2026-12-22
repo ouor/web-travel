@@ -20,7 +20,7 @@ export class Game {
     this.stage = new Stage(canvas, touch); this.scene = this.stage.scene; this.camera = this.stage.camera; this.materials = makeMaterials(); this.sound = new Sound(); this.trail = new Trail(this.stage.renderer);
     this.sky = new Sky(this.scene, touch ? 2048 : 4096); this.ambience = new Ambience(this.scene, this.materials, touch); this.player = new Character(this.scene); this.player.onStep = (...a) => this.onStep(...a);
     this.view = new FollowCamera(this.camera); this.input = new Input(canvas, touch, { onAction, onTurn: (...a) => this.view.turn(...a), onZoom: (s) => this.view.zoom(s) }); this.input.cam = this.camera.position;
-    this.world = null; this.time = 0; this.live = false; this.onPlace = onPlace; this.placeT = 0; this.last = 0; this.dust = Object.fromEntries(Object.entries(DUST).map(([k, h]) => [k, new THREE.Color(h)]));
+    this.world = null; this.time = 0; this.live = false; this.people = false; this.onPlace = onPlace; this.placeT = 0; this.last = 0; this.dust = Object.fromEntries(Object.entries(DUST).map(([k, h]) => [k, new THREE.Color(h)]));
     this.stage.renderer.setAnimationLoop((now) => { const raw = (now - this.last) / 1000; this.last = now; if (!raw || !this.world) return; this.frame(Math.min(raw, 0.05)); if (this.live) this.stage.adapt(raw); });
   }
 
@@ -31,7 +31,7 @@ export class Game {
     try { await def.build({ world, trail: this.trail, step }); world.finish(); } catch (e) { world.dispose(); throw e; }
     this.scene.add(world.scene); this.ambience.setWorld(world); this.trail.setWorld(world); this.sound.setWorld(world);
     this.times = resolveTimes(def); this.sky.set(this.times[0], true); this.player.setWorld(world, def.spawn); this.view.reset(def.spawn.yaw - Math.PI + 0.12, this.player.pos); this.place = null;
-    this.world = world; this.frame(0); onProgress(1); return def;
+    this.world = world; this.setPeople(this.people); this.frame(0); onProgress(1); return def;
   }
   /** entry: characters.js 의 항목. 실패하면 지금 캐릭터가 그대로 남는다 */
   loadCharacter(entry, onProgress = () => {}) { return this.player.load(entry.url, entry.config, (e) => { if (e.total) onProgress(e.loaded / e.total); }); }
@@ -41,6 +41,9 @@ export class Game {
   pause() { this.input.setLive(false); }
   resume() { this.input.setLive(true); this.input.lock(); }
   leave() { this.live = false; this.input.setLive(false); this.input.move.x = this.input.move.y = 0; this.input.run = false; }
+  /** 오가는 사람을 보이거나 숨긴다. 맵을 바꿔도 이어진다 */
+  setPeople(on) { this.people = on; if (this.world) this.world.folk.visible = on; }
+  get hasPeople() { return !!this.world?.folk.children.length; }
   get timeOfDay() { return this.times.find((t) => t.id === this.sky.name); }
   setTime(t) { this.sky.set(t); }
   nextTime() { const i = this.times.indexOf(this.timeOfDay); this.setTime(this.times[(i + 1) % this.times.length]); }
@@ -56,7 +59,7 @@ export class Game {
     if (live) this.input.update(); player.update(dt, this.input, this.view.yaw); if (live) this.view.update(dt, world, player); else this.view.title(time, world, world.def.spawn);
     const s = world.def.spawn; sky.update(dt, live ? player.pos.clone().addScaledVector(camera.getWorldDirection(V3()).setY(0).normalize(), 18) : V3(s.x + Math.sin(s.yaw) * 16, 0, s.z + Math.cos(s.yaw) * 16)); const T = sky.cur;
     this.ambience.update(dt, time, T, camera, player); trail.update(player.pos.x, player.pos.z); player.expose(T);
-    const ctx = { dt, time, player, live, trail, sound, camera, T, parts: this.ambience.parts, timeOfDay: sky.name }; for (const f of world.updaters) f(ctx);
+    const ctx = { dt, time, player, live, trail, sound, camera, T, parts: this.ambience.parts, timeOfDay: sky.name, people: this.people }; for (const f of world.updaters) f(ctx);
     sound.update(time, Math.min(1e9, ...world.waters.map((f) => f(player.pos))), this.ambience.nearestFire(player.pos)[1], player.pos);
     if (live && (this.placeT -= dt) <= 0) { this.placeT = 0.4; const p = world.def.places?.find((q) => Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < q.r && (q.y === undefined || Math.abs(q.y - player.pos.y) < 2.5)); if (p && p.n !== this.place) { this.place = p.n; this.onPlace(p.n); } }
     this.stage.render(T.exp, time);

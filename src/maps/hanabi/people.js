@@ -21,7 +21,7 @@ class Crowd {
     const depth = world.own(new THREE.MeshDepthMaterial()); depth.onBeforeCompile = (s) => { vert(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position,foN=vec3(0.,1.,0.);pose(transformed,foN);'); }; depth.customProgramCacheKey = () => `folkD${this.sit}`;
     const im = (this.im = new THREE.InstancedMesh(g, mat, n)); im.customDepthMaterial = depth;
     this.list.forEach((p, i) => { const [y, o] = p.col ?? r.pick(YUKATA); p.hair ??= r.pick([1, 1, 2, 2, 3]); let items = (p.items ?? []).reduce((a, k) => a + 2 ** (k - 4), 0); if (p.hair === 1 && r() < 0.6) items += 32; im.setColorAt(i, C.set(y)); aH.set([...rgb(r() < 0.12 ? HAIR[5] : r.pick(HAIR.slice(0, 5))), p.hair], i * 4); aO.set([...rgb(o), (p.pat ?? Math.floor(r() * 6)) + 10 * items], i * 4); p.i = i; p.sd = r(); this.put(p); });
-    g.setAttribute('aA', (this.attr = new THREE.InstancedBufferAttribute(this.aA, 4))); g.setAttribute('aH', new THREE.InstancedBufferAttribute(aH, 4)); g.setAttribute('aO', new THREE.InstancedBufferAttribute(aO, 4)); im.castShadow = !this.sit; im.receiveShadow = true; im.frustumCulled = false; world.scene.add(im);
+    g.setAttribute('aA', (this.attr = new THREE.InstancedBufferAttribute(this.aA, 4))); g.setAttribute('aH', new THREE.InstancedBufferAttribute(aH, 4)); g.setAttribute('aO', new THREE.InstancedBufferAttribute(aO, 4)); im.castShadow = !this.sit; im.receiveShadow = true; im.frustumCulled = false; world.folk.add(im);
   }
   put(p) { this.im.setMatrixAt(p.i, M(p.x, p.y, p.z, 0, p.yaw, 0, p.s ?? 1)); this.aA.set([p.mode, p.phase ?? 0, p.amt ?? 0, p.sd], p.i * 4); }
 }
@@ -29,8 +29,8 @@ const size = (r) => (r() < 0.22 ? r.range(0.62, 0.78) : r.range(0.92, 1.06)); //
 
 /** 온 마을 사람들. seats: 돗자리 자리, stalls: 노점, drum: 망루 */
 export function buildPeople(ctx, { seats, stalls, drum }) {
-  const { world, r } = ctx, stand = new Crowd(ctx, false), sit = new Crowd(ctx, true), H = world.floorAt, solid = (p) => world.addCyl(p.x, p.z, 0.2 * (p.s ?? 1) + 0.05, p.y + 1.6 * (p.s ?? 1));
-  for (const q of seats) { const s = size(r), fan = r() < 0.45; sit.add({ ...q, s, mode: fan ? 1 : r() < 0.18 ? 3 : 6, items: fan ? [4] : [] }); world.addCyl(q.x, q.z, 0.25, q.y + 0.85 * s); }
+  const { world, r } = ctx, stand = new Crowd(ctx, false), sit = new Crowd(ctx, true), H = world.floorAt, solid = (p) => world.addFolk(p.x, p.z, 0.2 * (p.s ?? 1) + 0.05, p.y + 1.6 * (p.s ?? 1));
+  for (const q of seats) { const s = size(r), fan = r() < 0.45; sit.add({ ...q, s, mode: fan ? 1 : r() < 0.18 ? 3 : 6, items: fan ? [4] : [] }); world.addFolk(q.x, q.z, 0.25, q.y + 0.85 * s); }
   for (const s of stalls) {
     const [x, z, yaw] = s.keeper; stand.add({ x, z, y: H(x, z, 2), yaw, s: r.range(0.96, 1.05), mode: 4, items: [8], hair: 2, col: r.pick(HAPPI), pat: r.pick([0, 1, 5]) });
     for (const [fx, fz, fy] of s.front) if (r() < 0.42) { const food = r() < 0.4; solid(stand.add({ x: fx + r.range(-0.12, 0.12), z: fz + r.range(-0.1, 0.12), y: H(fx, fz, 2), yaw: fy + r.range(-0.3, 0.3), s: s.low ? r.range(0.64, 0.78) : size(r), mode: food ? 3 : 0, items: food ? [5] : r() < 0.5 ? [6] : [] })); }
@@ -49,7 +49,8 @@ export function buildPeople(ctx, { seats, stalls, drum }) {
     for (let i = 0; i < n; i++) { const mate = i % 3 === 1 ? last : null; last = stand.add({ pts, cum, u: mate ? mate.u - 0.15 : r() * cum.at(-1), dir: mate ? mate.dir : r() < 0.5 ? 1 : -1, off: mate ? (mate.off > 0.9 ? mate.off - 0.62 : mate.off + 0.62) : r.range(0.35, off), side: 0, v: mate ? mate.v : r.range(0.55, 0.95), amt: 1, phase: r() * 6, s: size(r), mode: 0, items: r() < 0.3 ? [5] : r() < 0.6 ? [6] : [], x: 0, y: 0, z: 0, yaw: 0, fresh: true }); walkers.push(last); }
   }
   stand.build(); sit.build();
-  world.onUpdate(({ dt, time, player }) => {
+  world.onUpdate(({ dt, time, player, people }) => {
+    if (!people) return;
     const b = (time * ctx.bpm) / 120, P = player.pos;
     for (const p of dancers) { const step = (Math.floor(b) + clamp((b % 1) * 1.7)) * 0.11, a = p.a0 + (p.dir * step * 5.1) / p.R; p.x = drum.x + Math.cos(a) * p.R; p.z = drum.z + Math.sin(a) * p.R; p.y = H(p.x, p.z, 2); p.yaw = -a + (p.dir > 0 ? 0 : Math.PI) - p.dir * 0.35; const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 0.75 && P.y < 2) { p.x -= (dx / d) * (0.75 - d); p.z -= (dz / d) * (0.75 - d); } p.phase = b; stand.put(p); }
     for (const p of drummers) { p.phase = b; stand.put(p); }

@@ -45,7 +45,7 @@ export default {
     // 소리: 차 소리는 찻길에서, 웅성거림은 골목과 교차로에서 커진다
     const road = (p) => { let d = Math.max(0, Math.abs(p.z) - MAIN); for (const c of CROSS) d = Math.min(d, Math.max(0, Math.abs(p.x - c.x) - c.w)); return clamp(1 - d / 45); };
     world.noise({ type: 'lowpass', f: 190, q: 0.5, gain: (p, t) => 0.15 * road(p) ** 1.5 * (0.8 + 0.2 * Math.sin(t * 0.5)) }); world.noise({ type: 'bandpass', f: 950, q: 0.6, gain: (p, t) => 0.035 * road(p) ** 2 * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.21)) });
-    world.noise({ type: 'bandpass', f: 520, q: 1.6, gain: (p, t) => (0.05 * clamp(1 - Math.hypot(p.x - ALLEY.x, (p.z + 56) * 0.5) / 22) + 0.014 * clamp(1 - Math.abs(p.x + 240) / 60)) * (0.75 + 0.25 * Math.sin(t * 3.1) * Math.sin(t * 1.3)) });
+    world.noise({ type: 'bandpass', f: 520, q: 1.6, gain: (p, t) => world.folk.visible * (0.05 * clamp(1 - Math.hypot(p.x - ALLEY.x, (p.z + 56) * 0.5) / 22) + 0.014 * clamp(1 - Math.abs(p.x + 240) / 60)) * (0.75 + 0.25 * Math.sin(t * 3.1) * Math.sin(t * 1.3)) });
     let beep = 0; world.onUpdate(({ dt, live, player, sound }) => { // 보행 신호 안내음
       if (!live || (beep -= dt) > 0) return; beep = 0.75; const p = player.pos; CROSS.forEach((c, i) => { const u = Math.abs(p.x - c.x) - c.w, v = Math.abs(p.z) - MAIN, d = Math.hypot(Math.max(0, u - 9), Math.max(0, v - 9)); if (d > 9) return; const s = SIGNALS[i], g = 0.022 * (1 - d / 9); if (s.walkZ > 0) { sound.tone(1180, 0.12, g); sound.tone(940, 0.2, g, { at: 0.16 }); } else if (s.walkX > 0) sound.tone(1560, 0.09, g * 0.8, { slide: 1900 }); });
     });

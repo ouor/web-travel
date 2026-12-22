@@ -2,7 +2,7 @@ import { ICONS, button, timeIcon } from './icons.js';
 
 /** Esc 로 여는 메뉴. 아래쪽 픽토그램 한 줄과, 고른 것 하나의 내용만 보여 준다 */
 export class Dock {
-  /** api: { maps, characters, state(), pickMap, pickCharacter, addFile, pickTime, sound, look, act, close } */
+  /** api: { maps, characters, state(), pickMap, pickCharacter, addFile, pickTime, sound, look, people, act, close } */
   constructor(el, api) {
     this.api = api; this.el = el; this.tab = 'map'; this.name = el.querySelector('#name'); this.strip = el.querySelector('#strip'); this.tabs = el.querySelector('#tabs'); this.file = document.createElement('input'); this.file.type = 'file';
     this.file.onchange = () => { const f = this.file.files[0]; this.file.value = ''; if (f) api.addFile(f); };
@@ -35,7 +35,8 @@ export class Dock {
       const mute = item('mute', button(s.sound.on ? ICONS.sound : ICONS.mute, s.sound.on ? '소리 끄기' : '소리 켜기', () => { api.sound(!s.sound.on, s.sound.volume || 0.8); this.render(); }));
       const icon = document.createElement('span'); icon.innerHTML = s.touch ? ICONS.pointer : ICONS.mouse;
       const pair = (...x) => { const d = document.createElement('div'); d.append(...x); return d; };
-      this.strip.replaceChildren(pair(mute, slider('volume', '소리 크기', 0, 1, s.sound.on ? s.sound.volume : 0, (v) => { api.sound(v > 0.01, v); mute.innerHTML = v > 0.01 ? ICONS.sound : ICONS.mute; })), pair(icon, slider('look', '둘러보기 속도', -1, 1, Math.log2(s.look), (v) => api.look(2 ** v))));
+      const people = s.hasPeople ? [item('people', button(s.people ? ICONS.crowd : ICONS.crowdOff, '오가는 사람', () => { api.people(!s.people); this.render(); }), s.people)] : [];
+      this.strip.replaceChildren(...people, pair(mute, slider('volume', '소리 크기', 0, 1, s.sound.on ? s.sound.volume : 0, (v) => { api.sound(v > 0.01, v); mute.innerHTML = v > 0.01 ? ICONS.sound : ICONS.mute; })), pair(icon, slider('look', '둘러보기 속도', -1, 1, Math.log2(s.look), (v) => api.look(2 ** v))));
     }
     this.name.textContent = label; if (focus) this.el.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); if (!this.centered) { this.centered = true; this.center(); }
   }

@@ -37,9 +37,10 @@ function addFile(f) { if (/\.vrm$/i.test(f.name)) pickCharacter(fromFile(f)); el
 // ── 메뉴
 const dock = new Dock($('#dock'), {
   maps: MAPS, characters: CHARACTERS, pickMap, pickCharacter, addFile, close: () => closeDock(),
-  state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity }),
+  state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity, people: game.people, hasPeople: game.hasPeople }),
   pickTime: (t) => game.setTime(t), act: (a) => { closeDock(); actions[a](); },
   sound: (on, v) => { game.sound.set(on, v); memory.set('sound', JSON.stringify({ on, volume: v })); }, look: (v) => { game.input.sensitivity = v; memory.set('look', v); },
+  people: (on) => { game.setPeople(on); memory.set('people', on ? 1 : 0); },
 });
 function menuButton() { const open = dock.open; $('#menu').innerHTML = open ? ICONS.close : ICONS.menu; $('#menu').setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴'); $('#menu').setAttribute('aria-expanded', String(open)); body.classList.toggle('docked', open); }
 function openDock() { if (dock.open || opening || !game) return; openedAt = performance.now(); if (entered) game.pause(); $('#times').classList.remove('on'); dock.show(); menuButton(); }
@@ -64,7 +65,7 @@ async function boot() {
   const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first);
   await Promise.allSettled([loadCharacterList().catch((e) => console.error(e)), ...[400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name))]); // 목록을 못 받아도 맵은 연다
   game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#say').textContent = n; } });
-  try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1;
+  try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1');
   if (import.meta.env.DEV) window.dbg = devTools(game);
   const saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
   await pickMap(first); if (c) await pickCharacter(c); body.dataset.ready = game.world ? 'yes' : 'no';
