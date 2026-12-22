@@ -1,7 +1,7 @@
 import { ICONS, button, timeIcon } from './icons.js';
 
 /** 소리 없이 되풀이하는 미리보기 영상. 움직임을 줄이는 설정이면 사진만 보여 준다 */
-export function clip(files) {
+export function clip(files = []) {
   if (!files.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return null; const v = document.createElement('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, disablePictureInPicture: true }); v.setAttribute('aria-hidden', 'true');
   for (const src of files) { const s = document.createElement('source'); s.src = src; s.type = src.includes('av1') ? 'video/mp4; codecs="av01.0.01M.08"' : 'video/mp4'; v.append(s); } return v; // 앞의 것을 못 틀면 다음 것을 받는다
 }
