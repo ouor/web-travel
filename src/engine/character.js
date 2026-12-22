@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { restHands } from './hands.js';
 import { lampCap, softenLamps } from './lamplight.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { V3, lerp, clamp, ss, noise } from '../lib/util.js';
@@ -172,6 +173,7 @@ export class Character {
       this.rot(`${side}Shoulder`, 0, 0, w ? -0.12 * w : 0); this.rot(`${side}UpperArm`, lerp(ux, -0.15, w), lerp(0, 0.25, w), lerp(uz, 0.12, w)); this.rot(`${side}LowerArm`, 0, -s * el * (1 - w), w ? -w * (1.5 + Math.sin(t * 9.5) * 0.34) : 0, 'ZYX');
       this.rot(`${side}Hand`, 0, 0, w ? -w * Math.sin(t * 9.5 - 0.6) * 0.22 : -s * 0.06); const curl = lerp(lerp(0.28, 0.85, runK), 0.04, w); for (const [f, k] of [['Index', 0.75], ['Middle', 0.95], ['Ring', 1.05], ['Little', 1.15]]) { this.rot(`${side}${f}Proximal`, 0, 0, -s * curl * k); this.rot(`${side}${f}Intermediate`, 0, 0, -s * curl * k * 1.1); this.rot(`${side}${f}Distal`, 0, 0, -s * curl * k * 0.7); } this.rot(`${side}ThumbProximal`, 0, -s * -0.2, 0);
     }
+    if (sit > 0.01) restHands(this.vrm.humanoid, S, this.yaw, (side) => sit * (side === 'right' ? 1 - this.wave : 1));
     // 표정
     const ex = this.vrm.expressionManager; if (ex) { this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.5 + Math.random() * 4; this.smileT = Math.max(0, this.smileT - dt); this.smile = damp(this.smile, this.smileT > 0 ? 1 : 0, 8, dt); ex.setValue('blink', this.blinkT < 0 ? Math.sin((-this.blinkT / 0.16) * Math.PI) * (1 - this.smile) : 0); ex.setValue('happy', this.smile); }
     this.vrm.update(Math.min(dt, 1 / 30));
