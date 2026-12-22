@@ -40,7 +40,7 @@ export function hanokRoof(B, m, { W, D, H, t0 = 0.45, Wg = W * 0.72, lift = 0.45
     if (tiles) for (let x = -W + 0.12; x <= W - 0.1; x += 0.27) {
       const tm = Math.abs(x) <= Wg ? 1 : t0 * (W - Math.abs(x)) / (W - Wg); if (tm < 0.05) continue;
       add(m.tile, gridGeo(4, 7, (u, v) => { const p = F(x, v * tm, sg), a = u * Math.PI; return [p[0] + Math.cos(a) * 0.075, p[1] + Math.sin(a) * 0.085, p[2]]; }));
-      const e = F(x, 0, sg); add(m.tile, new THREE.CircleGeometry(0.08, 8), M(e[0], e[1] + 0.015, e[2] + sg * 0.005, 0, sg > 0 ? 0 : Math.PI)); 
+      const e = F(x, 0, sg); add(m.tile, new THREE.CircleGeometry(0.08, 8).applyMatrix4(M(e[0], e[1] + 0.015, e[2] + sg * 0.005, 0, sg > 0 ? 0 : Math.PI))); 
     }
     for (let x = -W + 0.25; x <= W - 0.2; x += 0.36) { const a = F(x, 0.015, sg), b = F(x * 0.96, Math.min(0.5, eave / D), sg); add(m.woodIn, rod(V3(a[0], a[1] - 0.16, a[2]), V3(b[0], b[1] - 0.2, b[2]), 0.05), 0xa98a68); }
     add(m.woodIn, gridGeo(nx, 1, (u, v) => { const p = F((u * 2 - 1) * W, 0, sg); return [p[0], p[1] - v * 0.13, p[2]]; }, { orient: () => [0, 0, 0] }));
@@ -69,7 +69,7 @@ export function hanokRoof(B, m, { W, D, H, t0 = 0.45, Wg = W * 0.72, lift = 0.45
   const ridge = Array.from({ length: 17 }, (_, i) => { const s = i / 8 - 1; return V3(s * (Wg + 0.02), H + 0.02 + 0.22 * Math.pow(Math.abs(s), 3), 0); });
   add(m.tile, sweep(ridge, [[-0.17, -0.12], [-0.14, 0.24], [0, 0.31], [0.14, 0.24], [0.17, -0.12]]));
   add(m.snow, sweep(ridge, [[-0.19, 0.16], [-0.17, 0.36], [0, 0.5], [0.17, 0.36], [0.19, 0.16]], (a, b, i, k) => [a, b + (k > 0 && k < 4 ? (noise(i * 0.6, seed) - 0.5) * 0.12 : 0)]));
-  for (const s of [1, -1]) add(m.tile, box(0.1, 0.5, 0.42), M(s * (Wg + 0.05), H + 0.08, 0));
+  for (const s of [1, -1]) add(m.tile, box(0.1, 0.5, 0.42).applyMatrix4(M(s * (Wg + 0.05), H + 0.08, 0)));
   return { prof, yAt: (z) => prof(1 - Math.abs(z) / D) };
 }
 
