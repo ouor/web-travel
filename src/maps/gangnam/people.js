@@ -6,7 +6,8 @@ import { ALLEY, CROSS, ground, MAIN, PLAZA } from './layout.js';
 import { patch } from './shade.js';
 import { canWalkX, canWalkZ } from './signal.js';
 
-// 팔다리: 0 몸, 1·2 다리, 3·4 팔. 칠: 0 피부, 1 윗옷, 2 아래옷, 3 머리, 4 신발, 5 가방, 6 눈, 7 휴대폰 불빛
+// 팔다리: 0 몸, 1·2 다리, 3·4 팔. 칠: 0 피부, 1 윗옷, 2 아래옷, 3 머리, 4 신발, 5 가방, 7 휴대폰 불빛
+// 얼굴은 만들지 않는다. 어설픈 얼굴은 불쾌해 보이므로 옷 색이 살짝 도는 짙은 실루엣으로 두고, 카메라에 가까우면 사라진다
 const part = (geo, m, limb, pivot, slot) => {
   const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m ?? M()), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([limb, pivot, slot], i * 3);
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); g.setAttribute('aP', new THREE.BufferAttribute(a, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); return g;
@@ -19,7 +20,7 @@ function body(kind) {
   if (skirt) g.push(part(lathe([[0.22, 0.52], [0.2, 0.62], [0.15, 0.86], [0.125, 0.98]], 14), null, 0, 0, 2)); else g.push(part(lathe([[0.02, 0.78], [0.14, 0.8], [0.155, 0.88], [0.14, 0.98]]), null, 0, 0, 2));
   const top = kind === 2 ? [[0.19, 0.55], [0.18, 0.7], [0.155, 0.95], [0.165, 1.12], [0.178, 1.27], [0.15, 1.36], [0.06, 1.42]] : [[0.155, 0.9], [0.145, 1.0], [0.158, 1.14], [0.17, 1.27], [0.14, 1.36], [0.055, 1.41]]; g.push(part(lathe(top, 14, 0.78), null, 0, 0, 1));
   for (const [s, L] of [[-1, 3], [1, 4]]) { const x = s * 0.182; g.push(part(cyl(0.036, 0.052, 0.5, 7), M(x + s * 0.02, 0.86, 0, 0, 0, s * 0.05), L, 1.33, 1), part(sph(0.054, 8, 6), M(x, 1.335, 0), L, 1.33, 1), part(sph(0.04, 7, 5), M(x + s * 0.035, 0.83, 0), L, 1.33, 0)); }
-  g.push(part(cyl(0.045, 0.045, 0.1, 8), M(0, 1.38, 0), 0, 0, 0), part(sph(0.128, 14, 10), M(0, 1.535, 0.006, 0, 0, 0, [0.95, 1.06, 0.98]), 0, 0, 0)); for (const s of [-1, 1]) g.push(part(sph(0.014, 6, 5), M(s * 0.046, 1.522, 0.121, 0, 0, 0, [1, 1.5, 0.5]), 0, 0, 6));
+  g.push(part(cyl(0.045, 0.045, 0.1, 8), M(0, 1.38, 0), 0, 0, 0), part(sph(0.128, 14, 10), M(0, 1.535, 0.006, 0, 0, 0, [0.95, 1.06, 0.98]), 0, 0, 0));
   // 머리카락은 얼굴 앞을 비운 껍질
   g.push(part(new THREE.SphereGeometry(0.148, 14, 6, 0, 6.3, 0, 1.42), M(0, 1.548, -0.008, -0.08, 0, 0, [0.97, 1.05, 1.02]), 0, 0, 3), part(new THREE.SphereGeometry(0.147, 10, 5, Math.PI - 0.25, Math.PI + 0.5, 1.25, 1.0), M(0, 1.548, -0.006, 0, 0, 0, [0.97, 1.05, 1.02]), 0, 0, 3));
   if (skirt) g.push(part(lathe([[0.1, 1.16], [0.142, 1.28], [0.146, 1.42], [0.138, 1.56]], 10, 0.55), M(0, 0, -0.068), 0, 0, 3), part(rbox(0.06, 0.2, 0.26, 0.025), M(0.26, 0.86, 0), 0, 0, 5), part(box(0.012, 0.52, 0.016), M(0.2, 1.02, 0, 0, 0, 0.22), 0, 0, 5));
@@ -27,14 +28,14 @@ function body(kind) {
   return mergeGeometries(g);
 }
 const peopleMat = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true }), 'people', {
-  vhead: 'attribute vec3 aP;attribute vec3 aW;attribute vec3 aTop,aBot,aMix;varying float vG;',
+  vhead: 'attribute vec3 aP;attribute vec3 aW;attribute vec3 aTop,aBot,aMix;varying float vG;flat varying float vNr;',
   // aW: 걸음 위상, 걷는 정도(0~1), 휴대폰 보는 정도
   vbody: `float w=sin(aW.x),am=aW.y*.52,an=0.,sl=aP.z,id=aP.x;if(id>.5&&id<1.5)an=w*am;else if(id<2.5&&id>1.5)an=-w*am;else if(id>2.5&&id<3.5)an=-w*am*.8;else if(id>3.5)an=mix(w*am*.8,-.95,aW.z);
 if(id>.5){float y=transformed.y-aP.y;if(id<2.5&&y<-.42){float k=max(0.,(id<1.5?-1.:1.)*cos(aW.x))*aW.y;transformed.z-=(-y-.42)*k*.8;}float c=cos(an),s=sin(an);transformed.yz=vec2(aP.y+y*c-transformed.z*s,transformed.z*c+y*s);}
 else transformed.y+=abs(cos(aW.x))*.022*aW.y;
-vG=0.;vec3 skin=mix(vec3(.84,.62,.50),vec3(.68,.44,.32),aMix.y*aMix.y),hair=mix(vec3(.022,.017,.015),vec3(.16,.075,.03),aMix.x*aMix.x);
-vColor.rgb=sl<.5?skin:sl<1.5?aTop:sl<2.5?aBot:sl<3.5?hair:sl<4.5?mix(vec3(.02),vec3(.6),step(.6,aMix.z)):sl<5.5?mix(vec3(.05,.045,.04),aBot,.4):sl<6.5?vec3(.012):vec3(.6,.75,1.);if(sl>6.5)vG=aW.z*1.6;`,
-  head: 'varying float vG;', body: 'add+=diffuseColor.rgb*vG+diffuseColor.rgb*pow(1.-max(dot(gN,gV),0.),3.)*uSkyLo*.5;rgh=.85;',
+vG=0.;vNr=smoothstep(2.3,3.1,distance(cameraPosition.xz,instanceMatrix[3].xz));vec3 tone=vec3(.016,.018,.026)+mix(vec3(dot(aTop,vec3(.3,.6,.1))),aTop,.6)*.09;
+vColor.rgb=sl<6.5?tone:vec3(.6,.75,1.);if(sl>6.5)vG=aW.z*1.6;`,
+  head: 'varying float vG;flat varying float vNr;', body: 'if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>vNr)discard;add+=diffuseColor.rgb*vG+diffuseColor.rgb*pow(1.-max(dot(gN,gV),0.),3.)*uSkyLo*.5;rgh=.85;',
 });
 const TOP = [0x1d2026, 0x2c3444, 0x6f7680, 0xd9d4c8, 0xb79b73, 0x7a2f34, 0x37503f, 0x9db4c8, 0xe9e6e0, 0x4a3a5c, 0xc4703a, 0x8a8f63, 0xd8a6b0], BOT = [0x1b1d22, 0x232c3f, 0x3a4a63, 0x55504a, 0x8b8272, 0x16171a, 0xb9ad98, 0x2e3038];
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V3, M, box, cyl, gridGeo, sph, tube } from '../../lib/util.js';
 
 // 유카타 차림의 사람. 몸은 하나로 합친 형상이고, 팔·머리·발은 정점마다 적힌 부위 번호(aP.x)를 보고 셰이더가 움직인다.
-// aP.y 는 색칠 자리: 0 살, 1 유카타, 2 허리띠, 3 머리카락, 4 검정, 5 나막신, 6 흰색, 7 손에 든 것, 8 볼
+// aP.y 는 색칠 자리: 0 살, 1 유카타, 2 허리띠, 3 머리카락, 4 검정, 5 나막신, 6 흰색, 7 손에 든 것
 // aP.z 는 조건부 부품: 0 늘 보임, 1 여자 머리(올림), 2 짧은 머리, 3 단발, 4 부채, 5 사과사탕, 6 복주머니, 7 북채, 8 머리띠, 9 꽃비녀
 const PART = { body: 0, head: 1, armL: 2, foreL: 3, armR: 4, foreR: 5, footL: 6, footR: 7 };
 const SH = [0.165, 1.27, 0], EL = [0.215, 1.03, 0.02], NECK = 1.36;
@@ -23,10 +23,8 @@ export function figure(sit) {
   // 깃과 허리띠, 뒤의 매듭
   for (const [s, d] of [[-1, 0], [1, 0.005]]) add(tube([V3(s * 0.075, 1.36, 0), V3(s * 0.055, 1.3, 0.09 + d), V3(-s * 0.01, 1.2, 0.118 + d), V3(-s * 0.06, 1.12, 0.118 + d)], 0.017, 4), 'body', 6); S('body', 0, 0, 1.33, 0.05, 0.05, 0.075, 0.035);
   ring([[0.93, 0.15, 0.124], [0.94, 0.155, 0.129], [1.08, 0.157, 0.13], [1.09, 0.152, 0.125]], 2); for (const [x, y, z, a, b, c, rz] of [[-0.075, 1.06, -0.16, 0.085, 0.052, 0.03, 0.35], [0.075, 1.06, -0.16, 0.085, 0.052, 0.03, -0.35], [0, 1.05, -0.165, 0.03, 0.035, 0.035, 0], [-0.045, 0.95, -0.155, 0.032, 0.09, 0.02, -0.25], [0.045, 0.95, -0.155, 0.032, 0.09, 0.02, 0.25]]) S('body', 2, x, y, z, a, b, c, 0, 0, 0, rz);
-  // 머리: 앞(+z)에 동그란 눈과 볼
-  const hy = 1.53; add(cyl(0.045, 0.042, 0.1, 10), 'head', 0, 0, M(0, NECK - 0.03, 0)); S('head', 0, 0, hy, 0.005, 0.118, 0.128, 0.118, 0, 0, 0, 0, 14); S('head', 0, 0, hy - 0.02, 0.121, 0.012, 0.01, 0.012);
-  for (const s of [-1, 1]) { S('head', 0, s * 0.117, hy - 0.01, 0, 0.02, 0.03, 0.02); S('head', 4, s * 0.045, hy + 0.012, 0.1115, 0.0135, 0.02, 0.008, 0, -0.05, s * 0.36); S('head', 6, s * 0.041, hy + 0.02, 0.1195, 0.0045, 0.006, 0.003); add(tube([V3(s * 0.027, hy + 0.049, 0.114), V3(s * 0.046, hy + 0.054, 0.108), V3(s * 0.064, hy + 0.047, 0.098)], 0.0036, 3), 'head', 3); S('head', 8, s * 0.068, hy - 0.028, 0.094, 0.02, 0.013, 0.008, 0, 0, s * 0.62); }
-  add(tube([V3(-0.021, hy - 0.05, 0.111), V3(0, hy - 0.058, 0.1145), V3(0.021, hy - 0.05, 0.111)], 0.0036, 3), 'head', 8);
+  // 머리: 얼굴은 만들지 않는다. 어설픈 얼굴은 불쾌해 보인다
+  const hy = 1.53; add(cyl(0.045, 0.042, 0.1, 10), 'head', 0, 0, M(0, NECK - 0.03, 0)); S('head', 0, 0, hy, 0.005, 0.118, 0.128, 0.118, 0, 0, 0, 0, 14);
   // 머리카락: 공통 두건과 앞머리, 그리고 세 가지 모양
   add(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), 'head', 3, 0, M(0, hy + 0.012, -0.013, -0.42, 0, 0, [0.131, 0.137, 0.129])); for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.27; S('head', 3, Math.sin(a) * 0.103, hy + 0.085 - Math.abs(i - 3) * 0.006, Math.cos(a) * 0.098, 0.03, 0.042, 0.02, 0, -0.35, a, (i - 3) * -0.1, 6); }
   S('head', 3, 0, hy + 0.135, -0.075, 0.068, 0.06, 0.068, 1); S('head', 3, 0, hy - 0.03, -0.075, 0.1, 0.09, 0.062, 1); S('head', 3, 0, hy + 0.02, -0.03, 0.128, 0.1, 0.112, 2); S('head', 3, 0, hy - 0.035, -0.045, 0.132, 0.115, 0.098, 3); for (const s of [-1, 1]) { S('head', 3, s * 0.112, hy - 0.03, 0.045, 0.012, 0.06, 0.014, 1); S('head', 3, s * 0.114, hy - 0.05, 0.02, 0.024, 0.085, 0.055, 3); }
@@ -68,9 +66,9 @@ void pose(inout vec3 p,inout vec3 n){
   if(part>5.5){ float o=part>6.5?3.1416:0.; if(mode<.5){ p.z+=sin(ph+o)*.15*am; p.y+=max(0.,cos(ph+o))*.05*am; } else if(mode>1.5&&mode<2.5) p.y+=max(0.,sin(ph*3.1416+o))*.05; }
   else { if(mode<.5&&part==0.){ float k=clamp((.75+D-p.y)*1.4,0.,1.); p.z+=sin(ph)*.07*am*k*sign(p.x+.0001)*smoothstep(0.,.08,abs(p.x)); } p.y+=bob; mat3 m=ry(tw); p=m*p; n=m*n; }
 }`;
-/** 색칠: 자리 번호와 무늬 번호로 유카타 무늬(줄, 꽃, 삼잎, 물결)를 그린다 */
+/** 색칠: 유카타 색이 살짝 도는 짙은 실루엣에 무늬(줄, 꽃, 삼잎, 물결)와 띠만 옅게 얹는다. 카메라에 가까우면 사라진다 */
 export const PAINT = /* glsl */`
-{ float s=floor(vSlot+.5); vec3 b=vColor.rgb,c=vec3(1.),L=vLoc;
+{ if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>vNr)discard; float s=floor(vSlot+.5); vec3 b=vColor.rgb,c=vec3(1.),L=vLoc;
   if(s<.5) c=vec3(.80,.52,.38);
   else if(s<1.5){ c=b; vec2 q=vec2(atan(L.x,L.z)*.16,L.y); float lu=dot(b,vec3(.3,.6,.1)); vec3 a=lu>.35?mix(b,vObi,.75):mix(vec3(.85,.83,.8),b,.12); float pt=floor(vPat+.5);
     if(pt==1.) c=mix(b,a,smoothstep(.62,.7,abs(fract(q.x*16.)-.5)*2.)*.8);
@@ -78,5 +76,6 @@ export const PAINT = /* glsl */`
     else if(pt==3.){ vec2 g=q*6.5;g.x+=.5*mod(floor(g.y),2.);vec2 i=floor(g),f=fract(g)-.5;f+=vec2(sin(i.x*7.+i.y*3.),cos(i.y*5.))*.12;float r=length(f),an=atan(f.y,f.x+1e-5); vec3 fc=mod(i.x+i.y,2.)<.5?a:vObi; c=mix(b,fc,smoothstep(.03,-.03,r-.3-.05*cos(an*6.))); }
     else if(pt==4.){ vec2 g=q*18.; float l=min(min(abs(fract(g.x)-.5),abs(fract(g.x*.5+g.y*.866)-.5)),abs(fract(g.x*.5-g.y*.866)-.5)); c=mix(a,b,smoothstep(.03,.09,l)); }
     else if(pt==5.){ float w=abs(fract(q.y*14.+sin(q.x*46.)*.22)-.5); c=mix(a,b,smoothstep(.08,.14,w)); } }
-  else if(s<2.5) c=vObi; else if(s<3.5) c=vHair.rgb; else if(s<4.5) c=vec3(.03,.022,.02); else if(s<5.5) c=vec3(.42,.27,.15); else if(s<6.5) c=vec3(.93,.91,.87); else if(s<7.5) c=mix(vObi,vec3(.85,.1,.1),.6); else c=vec3(.78,.3,.22);
+  else if(s<2.5) c=vObi; else if(s<3.5) c=vHair.rgb; else if(s<4.5) c=vec3(.03,.022,.02); else if(s<5.5) c=vec3(.42,.27,.15); else if(s<6.5) c=vec3(.93,.91,.87); else if(s<7.5) c=mix(vObi,vec3(.85,.1,.1),.6); 
+  vec3 tone=vec3(.016,.018,.03)+mix(vec3(dot(b,vec3(.3,.6,.1))),b,.6)*.07; c=mix(tone,c,s>4.5&&(s<5.5||s>6.5)?.5:s>.5&&s<1.5?.13:s>1.5&&s<2.5?.22:0.);
   diffuseColor.rgb=c; }`;

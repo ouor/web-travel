@@ -109,21 +109,21 @@ void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vWP);if(dot(N,V)<0.)
 /** 사람. 관절은 정점 셰이더에서 굽힌다. aB = (뼈, 색 자리), 뼈: 0 몸 1·2 다리 3·4 팔 5 머리 6 치마·코트 자락 7 휴대전화 */
 const PEOPLE_VERT = /* glsl */`
 attribute vec4 aM;attribute vec2 aB;attribute vec4 iPose;attribute vec3 iC0,iC1,iC2;attribute vec2 iX;
-varying vec3 vWP,vN,vC;varying vec2 vUv2;flat varying vec4 vM;varying float vFade;
+varying vec3 vWP,vN,vC;varying vec2 vUv2;flat varying vec4 vM;flat varying float vFade;uniform float uNear;
 void bend(inout vec3 p,inout vec3 n,vec3 o,float a){float c=cos(a),s=sin(a);p-=o;p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c)+o;n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);}
 void main(){vec3 p=position,n=normal;int b=int(aB.x+.5),s=int(aB.y+.5);float ph=iPose.x,am=iPose.y,tel=iPose.z,sit=iPose.w;
- vC=color*(s==1?iC0:s==2?iC1:s==3?iC2:vec3(1.));
+ vC=b==7?color:vec3(.016,.018,.026)+mix(vec3(dot(iC0,vec3(.3,.6,.1))),iC0,.6)*.12; /* 옷 색이 살짝 도는 짙은 실루엣 */
  if(b==1||b==2){float f=b==1?ph:ph+3.14159;float hip=-sin(f)*.46*am,knee=max(0.,sin(f+1.9))*.95*am+.03;hip=mix(hip,-1.5,sit);knee=mix(knee,1.5,sit);float w=smoothstep(.56,.42,position.y),w2=smoothstep(1.0,.80,position.y);bend(p,n,vec3(0.,.485,-.01),knee*w);bend(p,n,vec3(0.,.90,0.),hip*w2);}
  else if(b==3||b==4||b==7){float f=b==3?ph+3.14159:ph;float sh=-sin(f)*.38*am,el=-.18-.35*am*(.5-.5*sin(f));if(b!=3){sh=mix(sh,-.52,tel);el=mix(el,-1.65,tel);}sh=mix(sh,-.35,sit*(1.-tel));el=mix(el,-1.1,sit*(1.-tel));float w=smoothstep(1.17,1.07,position.y);bend(p,n,vec3(0.,1.12,-.005),el*w);bend(p,n,vec3(0.,1.375,0.),sh*smoothstep(1.44,1.34,position.y));if(b!=3&&tel>.5){float q=smoothstep(.1,.35,p.z)*.13;p.x+=q;}if(b==7&&tel<.5)p=vec3(0.,1.2,0.);}
  else if(b==6){float w=smoothstep(.98,.45,position.y);p.z+=sin(ph*2.)*.02*w*am+w*w*.03*am;p.z*=1.+.35*am*w;if(sit>.5){float k=smoothstep(.95,.5,position.y);p.z+=k*.40;p.y+=k*.36;}}
  else if(b==5){bend(p,n,vec3(0.,1.43,0.),.36*tel+.06*sin(ph*.25+iX.x*9.)*(1.-tel));}
  float bob=abs(cos(ph))*.03*am;p.y+=bob-sit*.455;if(b!=1&&b!=2)p.x+=sin(ph)*.012*am;
- vec4 w4=instanceMatrix*vec4(p,1.);vWP=w4.xyz;vN=normalize(mat3(instanceMatrix)*n);vUv2=uv;vM=aM;vFade=iX.y;gl_Position=projectionMatrix*viewMatrix*w4;}
+ vec4 w4=instanceMatrix*vec4(p,1.);vWP=w4.xyz;vN=normalize(mat3(instanceMatrix)*n);vUv2=uv;vM=aM;{float cd=distance(cameraPosition.xz,instanceMatrix[3].xz);vFade=iX.y*smoothstep(.75,1.35,cd/uNear)*smoothstep(2.3,3.1,cd);}gl_Position=projectionMatrix*viewMatrix*w4;}
 `;
 const PEOPLE_FRAG = /* glsl */`
-varying vec3 vWP,vN,vC;varying vec2 vUv2;flat varying vec4 vM;varying float vFade;uniform float uNear;
+varying vec3 vWP,vN,vC;varying vec2 vUv2;flat varying vec4 vM;flat varying float vFade;
 ${NOISE}${LIGHT}
-void main(){float fade=vFade*smoothstep(.75,1.35,length(cameraPosition-vWP)/uNear);if(fade<.99&&h12(floor(gl_FragCoord.xy))>fade)discard; /* 카메라를 가리면 비쳐 보인다 */vec3 N=normalize(vN),V=normalize(cameraPosition-vWP);vec4 L=lightAt(vWP,vec3(0.));float h=vWP.y-gFloor;
+void main(){if(vFade<fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard; /* 카메라를 가리면 비쳐 보인다 */vec3 N=normalize(vN),V=normalize(cameraPosition-vWP);vec4 L=lightAt(vWP,vec3(0.));float h=vWP.y-gFloor;
  if(vWP.y<-8.3&&abs(vWP.z)>5.1)L.rgb=max(L.rgb,vec3(.8));
  float up=N.y*.5+.5;vec3 E=(L.rgb+gSpill)*mix(.34,1.02,up*up*.6+up*.4)*(.72+.28*smoothstep(0.,.9,h));float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
  vec3 c=vC*(E+vec3(.015,.017,.022))+vC*vM.y+L.rgb*rim*.10;gl_FragColor=vec4(c,1.);}

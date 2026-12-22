@@ -13,10 +13,10 @@ class Crowd {
   build() {
     const { world, F, uTime } = this.ctx, r = world.r, n = this.list.length, g = figure(this.sit), dy = this.sit ? -0.72 : 0, aH = new Float32Array(n * 4), aO = new Float32Array(n * 4); this.aA = new Float32Array(n * 4);
     const mat = F.patch(world.own(new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide })), 'folk'), base = mat.onBeforeCompile, key = mat.customProgramCacheKey;
-    const vert = (s) => { s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;${DEFORM(dy)}`); };
+    const vert = (s) => { s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;flat varying float vNr;${DEFORM(dy)}`); };
     mat.onBeforeCompile = (s, q) => {
-      base(s, q); vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal,foP=position;pose(foP,objectNormal);vSlot=aP.y;vHair=aH;vObi=aO.rgb;vPat=mod(aO.w,10.);').replace('#include <begin_vertex>', 'vec3 transformed=foP;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc,vObi;varying float vSlot,vPat;varying vec4 vHair;').replace('#include <color_fragment>', PAINT);
+      base(s, q); vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal,foP=position;pose(foP,objectNormal);vSlot=aP.y;vHair=aH;vObi=aO.rgb;vPat=mod(aO.w,10.);').replace('#include <begin_vertex>', 'vec3 transformed=foP;vNr=smoothstep(2.3,3.1,distance(cameraPosition.xz,instanceMatrix[3].xz));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vNr;varying vec3 vLoc,vObi;varying float vSlot,vPat;varying vec4 vHair;').replace('#include <color_fragment>', PAINT);
     }; mat.customProgramCacheKey = () => `folk${this.sit}|${key()}`;
     const depth = world.own(new THREE.MeshDepthMaterial()); depth.onBeforeCompile = (s) => { vert(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position,foN=vec3(0.,1.,0.);pose(transformed,foN);'); }; depth.customProgramCacheKey = () => `folkD${this.sit}`;
     const im = (this.im = new THREE.InstancedMesh(g, mat, n)); im.customDepthMaterial = depth;
