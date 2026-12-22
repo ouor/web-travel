@@ -1,49 +1,46 @@
-import * as THREE from 'three';
-import { V3, M, lerp, clamp, gridGeo, tube, box, sph, Batch } from '../lib/util.js';
+import { V3, lerp, clamp } from '../lib/util.js';
+import { Beast, Quadruped } from './beast.js';
+import { CAT, DOG, dogCoat, FOX, foxCoat } from './species.js';
+export { crows, magpies } from './birds.js';
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** 마당의 하얀 진돗개 */
-function dogMesh(world) {
-  const { m } = world, G = new THREE.Group(), W = 0xf1e8d8, C = 0xe0c49a; const mk = (parent, list) => { const B = new Batch(); list.forEach(([mat, g, a, c]) => B.add(mat, g, a, c)); B.build(parent); };
-  const curve = (ps, n) => new THREE.CatmullRomCurve3(ps.map((q) => V3(...q))).getPoints(n), rad = (rs, n) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * (rs.length - 1), k = Math.min(rs.length - 2, Math.floor(t)); return lerp(rs[k], rs[k + 1], t - k); });
-  mk(G, [[m.fur, tube(curve([[0, 0.44, -0.36], [0, 0.45, -0.3], [0, 0.44, -0.12], [0, 0.43, 0.08], [0, 0.46, 0.22], [0, 0.56, 0.3], [0, 0.66, 0.34]], 26), rad([0.01, 0.115, 0.13, 0.15, 0.155, 0.12, 0.09], 26), 18), M(), W], [m.fur, sph(0.1, 14, 10), M(0, 0.4, 0.27, 0, 0, 0, [1, 1.25, 0.8]), 0xffffff]]);
-  const legs = [[-0.085, 0.19, 0], [0.085, 0.19, 0], [-0.085, -0.24, 1], [0.085, -0.24, 1]].map(([x, z, hind]) => { const g = new THREE.Group(); g.position.set(x, 0.4, z); mk(g, [[m.fur, tube(curve(hind ? [[0, 0.04, 0], [0, -0.12, 0.03], [0, -0.23, -0.05], [0, -0.38, -0.01]] : [[0, 0.03, 0], [0, -0.15, -0.01], [0, -0.26, 0], [0, -0.38, 0.01]], 12), rad(hind ? [0.095, 0.075, 0.036, 0.034] : [0.075, 0.052, 0.037, 0.035], 12), 12), M(), W], [m.fur, sph(0.045, 12, 8), M(0, -0.375, 0.025, 0, 0, 0, [1, 0.65, 1.4]), W]]); G.add(g); return g; });
-  const head = new THREE.Group(); head.position.set(0, 0.66, 0.34); mk(head, [[m.fur, sph(0.12, 18, 14), M(0, 0, 0, 0, 0, 0, [1, 0.95, 1]), W], [m.fur, sph(0.065, 12, 10), M(0, -0.035, 0.12, 0, 0, 0, [0.9, 0.8, 1.4]), W], [m.paintIn, sph(0.022, 10, 8), M(0, -0.012, 0.21), 0x18120f], ...[-1, 1].flatMap((s) => [[m.paintIn, sph(0.016, 10, 8), M(s * 0.045, 0.022, 0.108), 0x18120f], [m.fur, new THREE.ConeGeometry(0.045, 0.11, 8), M(s * 0.072, 0.13, -0.01, -0.1, 0, -s * 0.18, [1, 1, 0.55]), C]])]); G.add(head);
-  const tail = new THREE.Group(); tail.position.set(0, 0.52, -0.31); mk(tail, [[m.fur, tube(curve([[0, -0.03, 0.02], [0, 0.09, -0.08], [0, 0.21, -0.07], [0, 0.27, 0.02], [0, 0.22, 0.1], [0, 0.17, 0.1]], 22), rad([0.035, 0.05, 0.062, 0.062, 0.045, 0.008], 22), 14), M(), C]]); G.add(tail); G.scale.setScalar(0.74);
-  world.scene.add(G); return { G, legs, head, tail };
-}
-/** (x,z) 를 집으로 삼아 가까이 온 사람을 따라다니는 개. range: 집에서 벗어나는 최대 거리 */
-export function dog(world, { x, z, range = 24 }) {
-  const { G, legs, head, tail } = dogMesh(world), home = V3(x, 0, z), H = world.height; G.position.set(x, H(x, z), z); let ph = 0, step = 0, pace = 0;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), COATS = { fawn: dogCoat('.60,.34,.14', '.84,.76,.63'), white: dogCoat('.80,.66,.46', '.86,.80,.70') };
+export const makeDog = (world, { coat = 'fawn' } = {}) => new Quadruped(world, { ...DOG, coat: COATS[coat] });
+
+/** (x,z) 를 집으로 삼아 가까이 온 사람을 따라다니는 진돗개. 곁에 서면 앉고, 혼자면 집에 돌아가 엎드린다. range: 집에서 벗어나는 최대 거리, coat: fawn | white */
+export function dog(world, { x, z, range = 24, coat = 'fawn', yaw = 0.6 }) {
+  const D = makeDog(world, { coat }), G = D.G, K = 0.8, home = V3(x, 0, z), at = V3(x, 0, z), go = V3(); G.scale.setScalar(K); G.position.set(x, world.floorAt(x, z), z); G.rotation.y = yaw; D.lie = 1; let v = 0, still = 9, tread = 0, dist = 0, sleepy = 0;
+  const ground = (lx, lz) => { const s = Math.sin(G.rotation.y), c = Math.cos(G.rotation.y); return clamp((world.floorAt(G.position.x + (lx * c + lz * s) * K, G.position.z + (lz * c - lx * s) * K, G.position.y + 0.3) - G.position.y) / K, -0.12, 0.12); };
   world.onUpdate(({ dt, time, player, live, trail }) => {
-    const d = player.pos.clone().sub(G.position).setY(0), near = d.length() < 9 && live, to = (near ? player.pos : home).clone().sub(G.position).setY(0), far = to.length(); let v = 0;
-    if (far > (near ? 1.9 : 0.4)) {
-      v = near ? Math.min(3.6, far) : 1.1; G.rotation.y += wrap(Math.atan2(to.x, to.z) - G.rotation.y) * Math.min(1, dt * 5);
-      const s = Math.sin(G.rotation.y), c = Math.cos(G.rotation.y), p = V3(G.position.x + s * v * dt, 0, G.position.z + c * v * dt); for (const b of world.near(p.x, p.z)) if (b.top > G.position.y + 0.25) b.push(p, 0.22);
-      if (Math.hypot(p.x - x, p.z - z) < range || !near) { G.position.x = p.x; G.position.z = p.z; }
-      ph += v * dt * 5.4; const n = Math.floor(ph / 1.57); if (n !== step) { step = n; const o = n % 2 ? 0.08 : -0.08; trail.add(G.position.x + c * o, G.position.z - s * o, G.rotation.y, 0.7, 0.36); }
-    }
-    pace = lerp(pace, v, Math.min(1, dt * 8)); G.position.y = lerp(G.position.y, world.floorAt(G.position.x, G.position.z, G.position.y + 0.5), Math.min(1, dt * 12));
-    const sw = Math.sin(ph) * Math.min(1, pace) * 0.55; legs.forEach((l, i) => (l.rotation.x = i === 0 || i === 3 ? sw : -sw)); tail.rotation.z = Math.sin(time * (near ? 15 : 4)) * (near ? 0.5 : 0.15);
-    head.rotation.y = lerp(head.rotation.y, near ? clamp(wrap(Math.atan2(d.x, d.z) - G.rotation.y), -0.9, 0.9) : Math.sin(time * 0.5) * 0.4, Math.min(1, dt * 5)); head.rotation.x = lerp(head.rotation.x, near ? -0.3 : 0, Math.min(1, dt * 4));
+    const away = G.position.distanceTo(player.pos); D.detail(away); if (away > 110 || !dt) return;
+    const near = live && away < 9 && Math.hypot(player.pos.x - x, player.pos.z - z) < range + 2, to = near ? player.pos : home; go.copy(to).sub(G.position).setY(0); const far = go.length(), stop = near ? (v > 0.05 ? 1.5 : 2.3) : v > 0.05 ? 0.15 : 0.6; let want = 0;
+    if (far > stop && Math.max(D.sit, D.lie) < 0.35) { const turn = wrap(Math.atan2(go.x, go.z) - G.rotation.y); G.rotation.y += clamp(turn, -dt * 3.4, dt * 3.4); want = (near ? clamp((far - stop) * 1.6, 0.7, 3.4) : 1) * Math.max(0.12, Math.cos(turn)); }
+    v = lerp(v, want, 1 - Math.exp(-dt * 5)); if (v < 0.03) v = 0; still = far > stop ? 0 : still + dt;
+    if (v) { const s = Math.sin(G.rotation.y), c = Math.cos(G.rotation.y); at.set(G.position.x + s * v * dt, 0, G.position.z + c * v * dt); for (const b of world.near(at.x, at.z)) if (b.top > G.position.y + 0.25 && !(b.bottom > G.position.y + 0.6)) b.push(at, 0.24); if (Math.hypot(at.x - x, at.z - z) < range || !near) { dist += Math.hypot(at.x - G.position.x, at.z - G.position.z); G.position.x = at.x; G.position.z = at.z; }
+      if (dist > 0.17) { dist = 0; tread ^= 1; const o = tread ? 0.06 : -0.06; if (world.surfaceAt(at.x, at.z, G.position.y) === 'snow') trail.add(at.x + c * o, at.z - s * o, G.rotation.y, 0.7, 0.34); } }
+    G.position.y = lerp(G.position.y, world.floorAt(G.position.x, G.position.z, G.position.y + 0.5), 1 - Math.exp(-dt * 12));
+    const e = 1 - Math.exp(-dt * 3.2), rest = near ? 0 : still > 2.5 ? 1 : 0; D.lie = lerp(D.lie, rest, e); D.sit = lerp(D.sit, near && still > 1.4 ? 1 : 0, e); if (D.lie + D.sit < 0.004) D.lie = D.sit = 0;
+    sleepy = lerp(sleepy, rest && still > 9 ? 1 : 0, dt * 0.8); D.sleep = sleepy > 0.9 ? 1 : sleepy * 0.6; D.wag = lerp(D.wag, near ? (still ? 0.42 : 0.26) : 0.05, dt * 4); D.wagRate = 11;
+    const h = player.height ?? 1.2; go.copy(player.pos).sub(G.position); const face = near ? clamp(wrap(Math.atan2(go.x, go.z) - G.rotation.y), -1.1, 1.1) : Math.sin(time * 0.31) * 0.5 * (1 - sleepy), k = 1 - Math.exp(-dt * 6); D.look.y = lerp(D.look.y, face, k); D.look.x = lerp(D.look.x, near ? -clamp((h * 0.85 - 0.5) / Math.max(1, away), 0, 0.5) : sleepy * 0.55, k); D.look.z = lerp(D.look.z, near && still > 3 ? Math.sin(time * 0.5) * 0.22 : 0, k);
+    if (away < 60) D.pose(dt, v / K, away < 25 ? ground : undefined);
   });
+  return D;
 }
 
-/** 까치. spots(Vector3[])에 앉아 있다가 다가가면 날아가고 한참 뒤 돌아온다 */
-export function magpies(world, spots) {
-  const { m, scene } = world;
-  const birds = spots.map((p, i) => { const G = new THREE.Group(), body = new Batch(), k = 0x14161c; [[sph(1, 14, 10), M(0, 0.1, 0, 0.35, 0, 0, [0.075, 0.075, 0.125]), k], [sph(1, 12, 8), M(0, 0.075, 0.025, 0.35, 0, 0, [0.066, 0.06, 0.1]), 0xf0f2f4], [sph(0.052, 12, 9), M(0, 0.185, 0.1), k], [new THREE.ConeGeometry(0.014, 0.06, 6), M(0, 0.18, 0.17, Math.PI / 2), k], [box(0.045, 0.012, 0.27), M(0, 0.055, -0.21, 0.12), 0x1c3a5c]].forEach(([g, a, c]) => body.add(m.paintIn, g, a, c)); body.build(G); const wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * 0.05, 0.13, 0); const b = new Batch(); b.add(m.cloth, gridGeo(4, 2, (u, v) => [s * u * 0.26, 0, (v - 0.5) * (0.17 - u * 0.09) - u * 0.05]), null, k); b.build(w); G.add(w); return w; }); G.position.copy(p); G.rotation.y = i * 1.9; scene.add(G); return { G, wings, home: p.clone(), state: 0, t: 0, vel: V3() }; });
+export const makeCat = (world) => { const C = new Beast(world, CAT); C.look = V3(); C.time = 0; C.pose = (dt) => {
+  const t = (C.time += dt), flick = (s) => Math.max(0, Math.sin(t * 0.71 + s * 1.9) - 0.97) * 34 * Math.sin(t * 38); C.rot('neck', C.look.x * 0.4, C.look.y * 0.4); C.rot('head', C.look.x * 0.6, C.look.y * 0.6, C.look.z); C.rot('earL', 0, Math.sin(t * 0.43) * 0.22 + flick(1) * 0.2); C.rot('earR', 0, -Math.sin(t * 0.36 + 2) * 0.22 + flick(-1) * 0.2);
+  const tip = Math.max(0, Math.sin(t * 0.4) - 0.3) * Math.sin(t * 2.1); C.rot('tail2', 0, 0.05 * tip); C.rot('tail3', -0.12 * Math.abs(tip), 0.34 * tip); C.u.uBreath.value = (0.5 + 0.5 * Math.sin(t * 1.9)) * CAT.breath; C.solve(); }; return C; };
+/** 발을 접고 웅크린 삼색고양이. 다가가면 쳐다보다가, 아주 가까우면 눈을 가늘게 감고 가르랑거린다 */
+export function cat(world, at, yaw, scale = 1.12) {
+  const C = makeCat(world), G = C.G; G.position.copy(at); G.rotation.y = yaw; G.scale.setScalar(scale); world.addCyl(at.x, at.z, 0.16, at.y + 0.26); let purr = 0, doze = 0;
   world.onUpdate(({ dt, time, player, live, sound }) => {
-    for (const b of birds) {
-      const D = b.G.position.distanceTo(player.pos);
-      if (b.state === 0) {
-        b.wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * 1.25)); if (Math.random() < dt * 0.4) b.G.rotation.y += (Math.random() - 0.5) * 1.6;
-        if (live && (D < 4.5 || (D < 8 && player.speed > 3.5))) { b.state = 1; b.t = 0; b.vel.copy(b.G.position).sub(player.pos).setY(0).normalize().multiplyScalar(4.5).setY(3); sound.chirp(); }
-        continue;
-      }
-      b.t += dt; if (b.t < 6) { b.vel.y = lerp(b.vel.y, 0.8, dt * 0.6); b.G.position.addScaledVector(b.vel, dt); }
-      else if (b.t > 24 && b.home.distanceTo(player.pos) > 14) { const q = b.home.clone().sub(b.G.position), l = q.length(); b.vel.copy(q).multiplyScalar(6 / Math.max(l, 0.5)); b.G.position.addScaledVector(b.vel, dt); if (l < 0.25) { b.G.position.copy(b.home); b.state = 0; } }
-      b.G.rotation.y = Math.atan2(b.vel.x, b.vel.z); const f = Math.sin(time * 26) * 0.85; b.wings[0].rotation.z = -f; b.wings[1].rotation.z = f;
-    }
+    const dx = player.pos.x - at.x, dz = player.pos.z - at.z, d = Math.hypot(dx, dz); C.detail(d); if (d > 60 || !dt) return; const near = live && d < 7, k = 1 - Math.exp(-dt * 4);
+    C.look.y = lerp(C.look.y, near ? clamp(wrap(Math.atan2(dx, dz) - yaw), -1.05, 1.05) : Math.sin(time * 0.19) * 0.5, k); C.look.x = lerp(C.look.x, near ? -clamp((player.pos.y + 0.95 - at.y - 0.22) / Math.max(1.2, d), -0.2, 0.42) : 0.08, k); C.look.z = lerp(C.look.z, near && d < 2.5 ? Math.sin(time * 0.6) * 0.14 : 0, k);
+    const blink = Math.sin(time * 0.8) * Math.sin(time * 0.29 + 1) > 0.965 ? 1 : 0; doze = lerp(doze, d < 1.5 ? 0.93 : near ? 0.12 : 0.62 + 0.3 * Math.sin(time * 0.13), 1 - Math.exp(-dt * 2.2)); C.shut.value = Math.max(doze, blink);
+    if ((purr -= dt) < 0 && live && d < 1.7) { purr = 1.5; for (let i = 0; i < 34; i++) sound.burst(210 + (i % 17) * 5, 0.022, 0.028 * Math.sin(Math.PI * ((i % 17) + 0.5) / 17), 1.2, i * 0.042); }
+    C.pose(dt);
   });
+  return C;
 }
+
+/** 흰 여우. 움직임은 맵이 정한다. scale 은 크기, glow 는 this.u.uGlow */
+export const fox = (world) => { const F = new Quadruped(world, { ...FOX, coat: foxCoat, seed: 3 }); F.G.scale.setScalar(0.82); return F; };

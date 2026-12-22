@@ -59,6 +59,6 @@ export default {
     woods.horizon({ where: (x, z) => edge(x, z) > 1.42 && roadDist(x, z) > 5 });
     for (const [x, z, variant, scale] of [[-9, 33, 0, 1.1], [9.5, 23.5, 1, 0.9], [-29, 29, 2, 1.1], [-8, -52, 1, 1], [8, -54, 0, 1.15]]) woods.add('fir', x, z, { variant, scale });
     woods.build(); cover.banks({ path: SHORE(1.03), y: LAKE.y, sides: [1], rocks: [-1.5, 1.5], reeds: [-0.5, 2], clear: (p) => Math.abs(p.x) < 5 }); cover.field({ area: [-66, 66, -76, 76], count: 260, where: (x, z) => free(x, z, 0.6) }); cover.build();
-    dog(world, { x: -10.5, z: 23 }); roadFootprints(world); houseFootprints(world, HOUSES);
+    dog(world, { x: -10.5, z: 23, coat: 'white' }); roadFootprints(world); houseFootprints(world, HOUSES);
   },
 };

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { cat, crows } from '../../kit/animals.js';
 import { NOISE, U } from '../../lib/materials.js';
 import { Batch, gridGeo, M, rockGeo, V3 } from '../../lib/util.js';
 import { buildZones, makeTiles } from './build.js';
 import { creek, fieldWalls, ground, roadPaint } from './ground.js';
 import { home, kura, ruin, school, shop, thatch } from './houses.js';
 import { BOUND, creekDist, grove, height, inField, onStair, ROADS, TOP } from './layout.js';
-import { cat, crows, ghostFox, haunt, wanderer } from './life.js';
+import { ghostFox, haunt, wanderer } from './life.js';
 import { makeLook } from './look.js';
 import { mist } from './mist.js';
 import { plant, Vines } from './plants.js';
@@ -52,6 +53,6 @@ export default {
     await step(0.56); world.seed(108); stairs(world, L); await step(0.64); world.seed(109); shrine(world, L, tiles, vines); tiles.build(scene); vines.build(scene); buildZones(world);
     await step(0.72); world.seed(2024); plant(world, L); await step(0.92); world.seed(110); mist(world); skylight(world, H.shaft);
     const at = (x, z) => V3(x, height(x, z), z), up = V3(0, 0.16, 0);
-    crows(world, L, [perch[2].clone().add(up), perch[3].clone().add(up), at(-4.4, 17.4), at(3.2, 33), at(4, -9), V3(-2.35, TOP + 5.1, -76.2)]); cat(world, L, S.cat, 1.4); ghostFox(world); wanderer(world); haunt(world, L, { chime: H.chime, swing });
+    crows(world, [perch[2].clone().add(up), perch[3].clone().add(up), at(-4.4, 17.4), at(3.2, 33), at(4, -9), V3(-2.35, TOP + 5.1, -76.2)]); cat(world, S.cat, 1.4); ghostFox(world); wanderer(world); haunt(world, L, { chime: H.chime, swing });
   },
 };
