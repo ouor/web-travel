@@ -35,7 +35,7 @@ function fir(seed) {
     const g = gridGeo(3, 2, (u, v) => { const s = v * 2 - 1; return [u * l, y - u * u * l * dr + u * 0.08 - Math.abs(s) * l * 0.1, s * l * 0.3]; }, { uv: (u, v) => [u, v] }); const nn = g.attributes.normal, pp = g.attributes.position; for (let q = 0; q < nn.count; q++) { const v = V3(0.55 * (pp.getX(q) / l), 0.95, pp.getZ(q)).normalize(); nn.setXYZ(q, v.x, v.y, v.z); } g.rotateY(a); F.add(k, g); } }
   return [T.geometry(), F.geometry()];
 }
-function farFir() { const B = new Batch(), k = {}, r = rng(4); for (let i = 0; i < 5; i++) { const g = new THREE.ConeGeometry(lerp(2.1, 0.7, i / 4), 2.9, 7, 1, true); const p = g.attributes.position; for (let q = 0; q < p.count; q++) if (p.getY(q) < 0) p.setY(q, p.getY(q) + r.range(-0.35, 0.35)); B.add(k, g, M(0, 1.9 + i * 1.6, 0, 0, i)); } return B.geometry(); }
+function farFir() { const B = new Batch(), k = {}, r = rng(4); for (let i = 0; i < 5; i++) { const g = new THREE.ConeGeometry(lerp(2.1, 0.7, i / 4), 2.9, 7), p = g.attributes.position, drop = Array.from({ length: 8 }, () => r.range(-0.35, 0.35)); for (let q = 0; q < p.count; q++) if (p.getY(q) < 0) p.setY(q, p.getY(q) + (Math.hypot(p.getX(q), p.getZ(q)) < 0.01 ? 0.5 : drop[Math.round((Math.atan2(p.getZ(q), p.getX(q)) / 6.2832 + 1) * 7) % 7])); B.add(k, g, M(0, 1.9 + i * 1.6, 0, 0, i)); } return B.geometry(); }
 
 const TINTS = [0xffffff, 0xe0ecd8, 0xcfdcd2, 0xf4eedd], FAR_TINTS = [0xffffff, 0xd2ddd4, 0xe8e4d4, 0xb9c9c0];
 /**

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Batch, box, clamp, cyl, gridGeo, Inst, lerp, M, noise, V3 } from '../../lib/util.js';
+import { flip } from '../../kit/houses.js';
 import { height } from './layout.js';
 
 export const KEN = 1.82;
@@ -56,7 +57,7 @@ export function roof(S, L, tiles, { w, d, eave, H, over = 0.9, side = 0.75, hole
   const nk = Math.round(X * 2 / 0.31); for (let i = 0; i < nk; i++) { const a = -X + i * (X * 2 / nk), b = a + X * 2 / nk, k = sev((a + b) / 2, 1, 1); if (k > 0.85) continue; const p = pt(a, 1, 1), q = pt(b, 1, 1); P(L.woodIn, beam(pt(a, 1, 1, -0.12), pt(b, 1, 1, -0.12), 0.14, 0.18), null, 0x7c6c5a); if (k > 0.5 || r() < 0.03) continue; if (cover === 'kawara') { const j = r.range(-0.012, 0.012), c = new THREE.Color(r.pick(TONES)); for (let h = 0; h < 3; h++) P(L.tile, beam(p.clone().add(V3(0, 0.06 + h * 0.035, j)), q.clone().add(V3(-0.008, 0.06 + h * 0.035, j)), 0.27 - h * 0.025, 0.026), null, c); const g = new THREE.CylinderGeometry(0.085, 0.09, X * 2 / nk + 0.01, 9, 1, false, -Math.PI / 2, Math.PI); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2); P(L.tile, g, M((a + b) / 2, (p.y + q.y) / 2 + 0.17, j, 0, 0, Math.atan2(q.y - p.y, b - a)), c); } else P(L.tin, beam(p.clone().add(V3(0, 0.05, 0)), q.clone().add(V3(0, 0.05, 0)), 0.36, 0.05), null, color); }
   if (cover === 'kawara') for (const e of [-1, 1]) if (sev(e * X, 1, 1) < 0.5) { const p = pt(e * X, 1, 1); P(L.tile, box(0.09, 0.34, 0.42), M(p.x, p.y + 0.02, 0)); P(L.tile, cyl(0.13, 0.03, 0.22, 8), M(p.x, p.y + 0.34, 0)); P(L.tile, new THREE.SphereGeometry(0.09, 10, 8), M(p.x + e * 0.05, p.y + 0.2, 0)); }
   // 박공벽
-  if (gable) for (const e of [-1, 1]) { P(gable, gridGeo(12, 4, (u, v) => { const z = (u * 2 - 1) * d / 2, t = clamp(1 - Math.abs(z) / D), s = z < 0 ? -1 : 1, top = pt(e * w / 2, t, s).y - 0.08; return [e * w / 2, lerp(eave - 0.18, Math.max(eave - 0.18, top), v), z]; }, { orient: () => [0, eave, 0], uv: (u, v, p) => [p[2], p[1]] })); P(L.dark, box(0.03, 0.42, 0.6), M(e * (w / 2 + 0.008), eave + H * 0.42, 0)); for (let i = 0; i < 6; i++) P(L.wood, box(0.04, 0.46, 0.03), M(e * (w / 2 + 0.03), eave + H * 0.42 - 0.02, -0.25 + i * 0.1)); }
+  if (gable) for (const e of [-1, 1]) { const g = (o) => gridGeo(12, 4, (u, v) => { const z = (u * 2 - 1) * d / 2, t = clamp(1 - Math.abs(z) / D), s = z < 0 ? -1 : 1, top = pt(e * w / 2, t, s).y - 0.08; return [e * (w / 2 - o), lerp(eave - 0.18, Math.max(eave - 0.18, top), v), z]; }, { orient: () => [0, eave, 0], uv: (u, v, p) => [p[2], p[1]] }); P(gable, g(0)); P(gable, flip(g(0.03))); P(L.dark, box(0.03, 0.42, 0.6), M(e * (w / 2 + 0.008), eave + H * 0.42, 0)); for (let i = 0; i < 6; i++) P(L.wood, box(0.04, 0.46, 0.03), M(e * (w / 2 + 0.03), eave + H * 0.42 - 0.02, -0.25 + i * 0.1)); }
   return { pt, X, D, y0 };
 }
 

@@ -2,6 +2,27 @@ import * as THREE from 'three';
 import { V3, M, lerp, clamp, ss, rng, noise, gridGeo, sweep, tube, box, cyl, sph, Batch } from '../lib/util.js';
 import * as T from '../lib/textures.js';
 
+/** 면이 보는 쪽을 뒤집는다. 처마 밑이나 통 안쪽처럼 뒷면에서 보이는 자리에 쓴다 */
+export function flip(g) {
+  const x = g.index ?? (() => { const a = Array.from({ length: g.attributes.position.count }, (_, i) => i); g.setIndex(a); return g.index; })(), n = g.attributes.normal; for (let i = 0; i < x.count; i += 3) { const a = x.getX(i); x.setX(i, x.getX(i + 1)); x.setX(i + 1, a); }
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); return g;
+}
+/** 두 점을 잇는, 양 끝이 막힌 둥근 막대 */
+export function rod(a, b, r, seg = 6) { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d.normalize())); const c = a.clone().lerp(b, 0.5); return g.translate(c.x, c.y, c.z); }
+/** 지붕 눈의 처마 쪽 첫 줄을 지붕 면까지 내려, 밑에서 올려다봐도 속이 비치지 않게 한다 */
+const lip = (n, v) => [v === 0, Math.max(0, (v * n - 1) / (n - 1))];
+/** 양쪽에서 보이는 얇은 물건. 안쪽 색을 따로 줄 수 있다 */
+export const twoSided = (add, mat, make, at, color = null, inner = color) => { add(mat, make(), at, color); add(mat, flip(make()), at, inner); };
+/** 양 끝까지 막힌 쓸기 형상. 단면은 열린 채로 주면 아래를 이어 닫는다 */
+export function solidSweep(points, profile, jitter = null) {
+  const closed = [...profile, profile[0]], g = sweep(points, closed, jitter ? (a, b, i, k, n) => jitter(a, b, i, k % profile.length, n) : null), p = g.attributes.position, m = closed.length, n = points.length, pos = [...p.array], nor = [...g.attributes.normal.array], uv = [...g.attributes.uv.array], idx = [...g.index.array];
+  for (const [row, a, b] of [[0, points[0], points[1]], [n - 1, points[n - 1], points[n - 2]]]) {
+    const d = a.clone().sub(b).normalize(), at = pos.length / 3, c = V3(); for (let k = 0; k < m - 1; k++) c.add(V3().fromBufferAttribute(p, row * m + k)); c.divideScalar(m - 1); for (let k = 0; k < m; k++) { pos.push(p.getX(row * m + k), p.getY(row * m + k), p.getZ(row * m + k)); nor.push(d.x, d.y, d.z); uv.push(k / m, 0); } pos.push(c.x, c.y, c.z); nor.push(d.x, d.y, d.z); uv.push(0.5, 0.5);
+    const v = (i) => V3(pos[(at + i) * 3], pos[(at + i) * 3 + 1], pos[(at + i) * 3 + 2]); for (let k = 0; k < m - 1; k++) { const out = v(k).sub(c).cross(v(k + 1).sub(c)).dot(d) > 0; idx.push(at + m, at + (out ? k : k + 1), at + (out ? k + 1 : k)); }
+  }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx); return q;
+}
+
 /** 한옥 지붕. t0=0 맞배, 0<t0<1 팔작, t0=1 우진각. 원점은 처마 높이 */
 export function hanokRoof(B, m, { W, D, H, t0 = 0.45, Wg = W * 0.72, lift = 0.45, seed = 1, wallX = Wg - 0.25, wallMat, tiles = true, snowT = 0.2, eave = 0.95 }, at = M()) {
   if (t0 === 0) Wg = W;
@@ -14,23 +35,23 @@ export function hanokRoof(B, m, { W, D, H, t0 = 0.45, Wg = W * 0.72, lift = 0.45
   for (const sg of [1, -1]) {
     const nx = Math.ceil(W * 5);
     const surf = (dy, sh = 1) => gridGeo(nx, 14, (u, v) => { const p = F((u * 2 - 1) * xE(v) * sh, v, sg); p[1] += dy; return p; });
-    add(m.tile, surf(0)); const un = surf(-0.13); add(m.paleIn, un, 0xb9a88c);
-    add(m.snow, gridGeo(nx * 2, 26, (u, v) => { const s = u * 2 - 1, p = F(s * xE(v), v, sg); p[1] += thick(p[0], p[2], v, 1 - ss(0.955, 1, Math.abs(s))) + 0.02; return p; }));
+    add(m.tile, surf(0)); add(m.paleIn, flip(surf(-0.13)), 0xb9a88c);
+    add(m.snow, gridGeo(nx * 2, 27, (u, v) => { const [low, t] = lip(27, v), s = u * 2 - 1, p = F(s * xE(t), t, sg); p[1] += low ? 0 : thick(p[0], p[2], t, 1 - ss(0.955, 1, Math.abs(s))) + 0.02; return p; }));
     if (tiles) for (let x = -W + 0.12; x <= W - 0.1; x += 0.27) {
       const tm = Math.abs(x) <= Wg ? 1 : t0 * (W - Math.abs(x)) / (W - Wg); if (tm < 0.05) continue;
       add(m.tile, gridGeo(4, 7, (u, v) => { const p = F(x, v * tm, sg), a = u * Math.PI; return [p[0] + Math.cos(a) * 0.075, p[1] + Math.sin(a) * 0.085, p[2]]; }));
       const e = F(x, 0, sg); add(m.tile, new THREE.CircleGeometry(0.08, 8), M(e[0], e[1] + 0.015, e[2] + sg * 0.005, 0, sg > 0 ? 0 : Math.PI)); 
     }
-    for (let x = -W + 0.25; x <= W - 0.2; x += 0.36) { const a = F(x, 0.015, sg), b = F(x * 0.96, Math.min(0.5, eave / D), sg); add(m.woodIn, tube([V3(a[0], a[1] - 0.16, a[2]), V3(b[0], b[1] - 0.2, b[2])], 0.05, 6), 0xa98a68); }
+    for (let x = -W + 0.25; x <= W - 0.2; x += 0.36) { const a = F(x, 0.015, sg), b = F(x * 0.96, Math.min(0.5, eave / D), sg); add(m.woodIn, rod(V3(a[0], a[1] - 0.16, a[2]), V3(b[0], b[1] - 0.2, b[2]), 0.05), 0xa98a68); }
     add(m.woodIn, gridGeo(nx, 1, (u, v) => { const p = F((u * 2 - 1) * W, 0, sg); return [p[0], p[1] - v * 0.13, p[2]]; }, { orient: () => [0, 0, 0] }));
     if (t0 > 0) {
       const nz = Math.ceil(D * 5), zE = (t) => D * (1 - t);
       const sf = (dy) => gridGeo(nz, 10, (u, v) => { const t = v * t0, p = S((u * 2 - 1) * zE(t), t, sg); p[1] += dy; return p; });
-      add(m.tile, sf(0)); add(m.paleIn, sf(-0.13), 0xb9a88c);
-      add(m.snow, gridGeo(nz * 2, 16, (u, v) => { const t = v * t0, s = u * 2 - 1, p = S(s * zE(t), t, sg); p[1] += thick(p[0] + 9, p[2], t, 1 - ss(0.955, 1, Math.abs(s))) + 0.02; return p; }));
+      add(m.tile, sf(0)); add(m.paleIn, flip(sf(-0.13)), 0xb9a88c);
+      add(m.snow, gridGeo(nz * 2, 17, (u, v) => { const [low, q] = lip(17, v), t = q * t0, s = u * 2 - 1, p = S(s * zE(t), t, sg); p[1] += low ? 0 : thick(p[0] + 9, p[2], t, 1 - ss(0.955, 1, Math.abs(s))) + 0.02; return p; }));
       if (tiles) for (let z = -D + 0.12; z <= D - 0.1; z += 0.27) { const tm = Math.min(t0, 1 - Math.abs(z) / D); if (tm < 0.05) continue; add(m.tile, gridGeo(4, 5, (u, v) => { const p = S(z, v * tm, sg), a = u * Math.PI; return [p[0], p[1] + Math.sin(a) * 0.085, p[2] + Math.cos(a) * 0.075]; })); }
       add(m.woodIn, gridGeo(nz, 1, (u, v) => { const p = S((u * 2 - 1) * D, 0, sg); return [p[0], p[1] - v * 0.13, p[2]]; }, { orient: () => [0, 0, 0] }));
-      for (let z = -D + 0.25; z <= D - 0.2; z += 0.36) { const a = S(z, 0.015, sg), t = Math.min(t0, 0.35), b = S(z * (1 - t), t, sg); add(m.woodIn, tube([V3(a[0], a[1] - 0.16, a[2]), V3(b[0], b[1] - 0.2, b[2])], 0.05, 6), 0xa98a68); }
+      for (let z = -D + 0.25; z <= D - 0.2; z += 0.36) { const a = S(z, 0.015, sg), t = Math.min(t0, 0.35), b = S(z * (1 - t), t, sg); add(m.woodIn, rod(V3(a[0], a[1] - 0.16, a[2]), V3(b[0], b[1] - 0.2, b[2]), 0.05), 0xa98a68); }
       for (const q of [1, -1]) { // 추녀마루
         const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 8 * t0, p = S(q * zE(t), t, sg); return V3(p[0], p[1] + 0.05 + (i === 0 ? 0.06 : 0), p[2]); });
         add(m.tile, sweep(pts, [[-0.11, 0], [-0.1, 0.17], [0, 0.23], [0.1, 0.17], [0.11, 0]])); add(m.snow, sweep(pts.slice(1), [[-0.12, 0.13], [-0.1, 0.27], [0, 0.34], [0.1, 0.27], [0.12, 0.13]]));
@@ -52,8 +73,8 @@ export function hanokRoof(B, m, { W, D, H, t0 = 0.45, Wg = W * 0.72, lift = 0.45
   return { prof, yAt: (z) => prof(1 - Math.abs(z) / D) };
 }
 
-function icicles(m, inst, G, W, D, y, r, dens = 5) {
-  for (const sg of [1, -1]) for (let i = 0; i < W * dens; i++) if (r() < 0.6) { const l = 0.1 + r() ** 3 * 0.55, w = 0.014 + l * 0.045, x = r.range(-W, W) * 0.93; inst.icicle.add(G.clone().multiply(M(x, y(x) - 0.1, sg * D, 0, 0, 0, [w, l, w]))); }
+function icicles(m, inst, G, W, D, y, r, dens = 5, skip = () => false) {
+  for (const sg of [1, -1]) for (let i = 0; i < W * dens; i++) if (r() < 0.6) { const l = 0.1 + r() ** 3 * 0.55, w = 0.014 + l * 0.045, x = r.range(-W, W) * 0.93; if (skip(x, sg)) continue; inst.icicle.add(G.clone().multiply(M(x, y(x) - 0.1, sg * D, 0, 0, 0, [w, l, w]))); }
 }
 
 /** 띠살문 한 짝 */
@@ -131,7 +152,7 @@ export function buildHouse(world, h) {
   } else if (h.type === 'choga') {
     bw = 3.4; bd = 1.65; const fy = 0.32, wh = 2.15, at = M(0, 0, zc), add = (mat, g, a = M(), c = null) => B.add(mat, g, at.clone().multiply(a), c), W = bw + 0.95, D = bd + 0.95, H = 1.75, eY = fy + wh - 0.28;
     add(m.stoneIn, box(bw * 2 + 0.9, 0.36, bd * 2 + 1.4), M(0, -0.03, 0.3), 0xc9b79c); col(0, zc + 0.3, bw + 0.45, bd + 0.7, 0.33); col(0, zc, bw, bd, 4.4); camBox(...Object.values(toW(0, 0, zc)), W, D, h.rot, y0 + eY - 0.3, y0 + eY + H);
-    for (const s of [1, -1]) { add(m.mud, box(bw * 2, wh, 0.2), M(0, fy, -bd * 1 * (s > 0 ? 1 : 0) || -bd)); add(m.mud, box(0.2, wh + 0.35, bd * 2), M(s * bw, fy, 0)); }
+    add(m.mud, box(bw * 2, wh, 0.2), M(0, fy, -bd)); for (const s of [1, -1]) add(m.mud, box(0.2, wh + 0.35, bd * 2 + 0.22), M(s * bw, fy, 0));
     const bay = (bw * 2) / 3; for (let i = 0; i <= 3; i++) add(m.woodIn, cyl(0.105, 0.09, wh, 9), M(-bw + i * bay, fy, bd + 0.02), 0xa58362); add(m.woodIn, box(bw * 2 + 0.3, 0.17, 0.17), M(0, fy + wh - 0.17, bd), 0xa58362); add(m.woodIn, box(bw * 2, 0.12, 0.16), M(0, fy, bd));
     for (let i = 0; i < 3; i++) { const x = -bw + bay * (i + 0.5); add(m.mud, box(bay, wh, 0.12), M(x, fy, bd - 0.08)); if (i === 2) { for (let k = 0; k < 6; k++) add(m.woodIn, box(0.2, 1.75, 0.05), M(x - 0.52 + k * 0.21, fy + 0.1, bd + 0.03), r.pick([0x9a7a5c, 0x83654a])); for (const q of [0.4, 1.4]) add(m.woodIn, box(1.25, 0.09, 0.06), M(x, fy + q, bd + 0.07), 0x6d523b); }
       else { for (const s of i ? [-1, 1] : [0]) latticeDoor(B, m, x + s * 0.34, fy + 0.18, zc + bd + 0.02, 0.68, 1.55); add(m.paleIn, box(bay - 0.3, 0.07, 0.6), M(x, fy + 0.22, bd + 0.4), 0xb98f61); add(m.woodIn, box(0.1, 0.25, 0.1), M(x - 0.8, fy, bd + 0.6)); add(m.woodIn, box(0.1, 0.25, 0.1), M(x + 0.8, fy, bd + 0.6)); } }
@@ -153,28 +174,28 @@ export function buildHouse(world, h) {
   function modern() {
     const hall = h.type === 'hall'; bw = hall ? 4.6 : 4; bd = hall ? 2.8 : 2.5; zc = -h.yd + 3.6; const fy = 0.35, wh = hall ? 2.9 : 2.6, ev = 0.6, D = bd + ev, W = bw + 0.45, H = hall ? 1.35 : 1.5, at = M(0, 0, zc), add = (mat, g, a = M(), c = null) => B.add(mat, g, at.clone().multiply(a), c), wm = hall ? m.brick : m.plaster, wc = hall ? null : h.wall, eY = fy + wh - H * (ev / D) + 0.05, Y = (z) => eY + H * (1 - Math.abs(z) / D);
     add(m.conc, box(bw * 2 + 0.4, 0.38, bd * 2 + 2), M(0, -0.03, 0.8)); col(0, zc + 0.8, bw + 0.2, bd + 1, 0.35); col(0, zc, bw, bd, 5); camBox(...Object.values(toW(0, 0, zc)), W, D, h.rot, y0 + eY - 0.2, y0 + eY + H);
-    for (const s of [1, -1]) { add(wm, box(bw * 2, wh, 0.18), M(0, fy, s * (bd - 0.09)), wc); add(wm, box(0.18, wh, bd * 2), M(s * (bw - 0.09), fy, 0), wc); add(wm, gridGeo(8, 2, (u, v) => { const z = (u * 2 - 1) * bd; return [s * bw, lerp(fy + wh - 0.05, Y(z) - 0.05, v), z]; }, { orient: () => [0, 0, 0], uv: (u, v, p) => [p[2], p[1]] }), M(), wc); }
+    for (const s of [1, -1]) { add(wm, box(bw * 2, wh, 0.18), M(0, fy, s * (bd - 0.09)), wc); add(wm, box(0.18, wh, bd * 2 - 0.36), M(s * (bw - 0.09), fy, 0), wc); add(wm, gridGeo(8, 2, (u, v) => { const z = (u * 2 - 1) * bd; return [s * bw, lerp(fy + wh - 0.05, Y(z) - 0.05, v), z]; }, { orient: () => [0, 0, 0], uv: (u, v, p) => [p[2], p[1]] }), M(), wc); }
     if (!hall) add(m.concIn, box(bw * 2 + 0.03, 0.6, bd * 2 + 0.03), M(0, fy, 0), 0xb9b4a8);
     for (const sg of [1, -1]) {
-      add(m.paint, gridGeo(2, 2, (u, v) => [(u * 2 - 1) * W, eY + H * v, sg * D * (1 - v)]), M(), h.roof); add(m.concIn, gridGeo(2, 2, (u, v) => [(u * 2 - 1) * W, eY + H * v - 0.09, sg * D * (1 - v)]), M(), 0xc9c6bd);
-      const a = Math.atan2(H, D), L = Math.hypot(H, D); for (let x = -W + 0.06; x <= W; x += 0.24) add(m.paint, box(0.045, 0.05, L), M(x, eY + H / 2 - 0.02, sg * D / 2, sg * a, 0, 0), h.roof);
-      add(m.paint, box(W * 2, 0.16, 0.05), M(0, eY - 0.13, sg * D), h.roof); add(m.metal, box(W * 2, 0.1, 0.13), M(0, eY - 0.13, sg * (D + 0.08)), 0xe6e6e0);
-      add(m.snow, gridGeo(90, 24, (u, v) => { const x = (u * 2 - 1) * W, z = D * (1 - v), n = noise(x * 1.1 + h.seed * 9, z * 1.1) * 0.7 + noise(x * 3, z * 3) * 0.3; return [x, eY + H * v + lerp(-0.06, 0.24, ss(-0.02, 0.2, v + (n - 0.62) * 0.7)) * (1 - ss(0.965, 1, Math.abs(u * 2 - 1)) * 0.8), sg * z]; }));
+      add(m.paint, gridGeo(2, 2, (u, v) => [(u * 2 - 1) * W, eY + H * v, sg * D * (1 - v)]), M(), h.roof); add(m.concIn, flip(gridGeo(2, 2, (u, v) => [(u * 2 - 1) * W, eY + H * v - 0.09, sg * D * (1 - v)])), M(), 0xc9c6bd);
+      const a = Math.atan2(H, D), L = Math.hypot(H, D); for (const q of [-1, 1]) add(m.paint, box(0.05, 0.17, L + 0.05), M(q * (W + 0.005), eY + H / 2 - 0.13, sg * D / 2, sg * a, 0, 0), h.roof); for (let x = -W + 0.06; x <= W; x += 0.24) add(m.paint, box(0.045, 0.05, L), M(x, eY + H / 2 - 0.02, sg * D / 2, sg * a, 0, 0), h.roof);
+      add(m.paint, box(W * 2, 0.16, 0.05), M(0, eY - 0.13, sg * D), h.roof); add(m.metal, box(W * 2 + 0.02, 0.1, 0.13), M(0, eY - 0.142, sg * (D + 0.091)), 0xe6e6e0);
+      add(m.snow, gridGeo(90, 25, (u, q) => { const [low, v] = lip(25, q), x = (u * 2 - 1) * W, z = D * (1 - v), n = noise(x * 1.1 + h.seed * 9, z * 1.1) * 0.7 + noise(x * 3, z * 3) * 0.3; return [x, eY + H * v + (low ? -0.04 : lerp(-0.06, 0.24, ss(-0.02, 0.2, v + (n - 0.62) * 0.7)) * (1 - ss(0.965, 1, Math.abs(u * 2 - 1)) * 1.1)), sg * z]; }));
     }
     add(m.paint, sweep([V3(-W, eY + H, 0), V3(0, eY + H, 0), V3(W, eY + H, 0)], [[-0.16, -0.05], [-0.1, 0.07], [0.1, 0.07], [0.16, -0.05]]), M(), h.roof);
     const win = (x, y, z, w, hh, ry = 0) => { const q = M(x, y, z, 0, ry), p = (g, a, mat = m.paintIn, c = 0xe9ebe9) => add(mat, g, q.clone().multiply(a), c); B.add(m.window, new THREE.PlaneGeometry(w, hh), at.clone().multiply(q).multiply(M(0, hh / 2, 0.02))); for (const s of [-1, 0, 1]) p(box(0.06, hh, 0.08), M(s * (w / 2 - 0.03), 0, 0.03)); for (const t of [0, hh - 0.06]) p(box(w, 0.06, 0.08), M(0, t, 0.03)); p(box(w + 0.2, 0.07, 0.2), M(0, -0.08, 0.08), m.conc, 0xffffff); snowSlab(B, m, at.clone().multiply(q).multiply(M(0, -0.01, 0.1)), w + 0.16, 0.16, 0.06); };
     win(-bw * 0.55, fy + 0.85, bd, 1.9, 1.25); win(bw * 0.62, fy + 0.95, bd, 1.3, 1.1); win(bw, fy + 1, 0.4, 1.2, 1, Math.PI / 2); win(-bw, fy + 1, -0.4, 1.2, 1, -Math.PI / 2);
     // 현관
-    add(m.paintIn, box(1.0, 2.1, 0.08), M(0.25, fy, bd + 0.03), hall ? 0x3a4a52 : 0x6d4028); add(m.window, new THREE.PlaneGeometry(0.42, 1.1), M(0.25, fy + 1.25, bd + 0.075)); add(m.metal, sph(0.04, 8, 6), M(0.62, fy + 1, bd + 0.12)); add(m.conc, box(1.9, 0.12, 1.3), M(0.25, fy + 2.35, bd + 0.6)); snowSlab(B, m, at.clone().multiply(M(0.25, fy + 2.47, bd + 0.6)), 1.88, 1.28, 0.17); for (const s of [-1, 1]) add(m.metal, cyl(0.035, 0.035, 2.35, 8), M(0.25 + s * 0.85, fy, bd + 1.12)); lamp(0.25, fy + 2.15, zc + bd + 0.6, 1.1, 0xffc288); lamp(-bw * 0.55, 1.7, zc + bd + 0.6, 0.8, 0xffc288);
+    add(m.paintIn, box(1.0, 2.1, 0.08), M(0.25, fy, bd + 0.03), hall ? 0x3a4a52 : 0x6d4028); add(m.window, new THREE.PlaneGeometry(0.42, 1.1), M(0.25, fy + 1.25, bd + 0.075)); add(m.metal, sph(0.04, 8, 6), M(0.62, fy + 1, bd + 0.12)); add(m.conc, box(1.9, 0.1, 1.3), M(0.25, fy + 2.1, bd + 0.6)); snowSlab(B, m, at.clone().multiply(M(0.25, fy + 2.2, bd + 1.01)), 1.88, 0.46, 0.12); for (const s of [-1, 1]) add(m.metal, cyl(0.035, 0.035, 2.1, 8), M(0.25 + s * 0.85, fy, bd + 1.12)); lamp(0.25, fy + 1.98, zc + bd + 0.6, 1.1, 0xffc288); lamp(-bw * 0.55, 1.7, zc + bd + 0.6, 0.8, 0xffc288);
     // LPG 통, 보일러 연통, 위성 안테나
     for (let i = 0; i < 2; i++) { add(m.paint, new THREE.CapsuleGeometry(0.17, 0.75, 5, 14), M(bw + 0.28, fy + 0.25, -bd + 0.4 + i * 0.4), 0x8d9299); add(m.metal, cyl(0.07, 0.07, 0.12, 8), M(bw + 0.28, fy + 0.78, -bd + 0.4 + i * 0.4)); }
     add(m.metal, tube([V3(-bw, fy + 1.9, -1.4), V3(-bw - 0.4, fy + 1.9, -1.4), V3(-bw - 0.45, fy + 2.1, -1.4), V3(-bw - 0.45, fy + 3.3, -1.4)], 0.07, 9)); add(m.metal, cyl(0.12, 0.02, 0.12, 10), M(-bw - 0.45, fy + 3.36, -1.4)); smokes.push(toW(-bw - 0.45, fy + 3.5, zc - 1.4));
-    add(m.metal, new THREE.SphereGeometry(0.42, 16, 6, 0, 7, 0, 0.75), M(bw - 0.3, eY + 0.75, bd - 0.2, -2.1, 0.5, 0), 0xe8e8e8); add(m.metal, cyl(0.025, 0.025, 0.6, 6), M(bw - 0.3, eY + 0.2, bd - 0.15));
-    add(m.paint, box(0.8, 0.55, 0.3), M(-bw * 0.55, fy, bd + 0.35), 0xe4e6e4); add(m.dark, new THREE.CircleGeometry(0.2, 16), M(-bw * 0.55 - 0.12, fy + 0.28, bd + 0.505)); icicles(m, inst, Gm.clone().multiply(M(0, 0, zc)), W, D + 0.1, () => eY - 0.05, r);
+    twoSided(add, m.metal, () => new THREE.SphereGeometry(0.42, 20, 6, 0, 6.2832, 0, 0.75), M(bw - 0.3, eY + 0.75, bd - 0.2, -2.1, 0.5, 0), 0xe8e8e8, 0xc2c6ca); add(m.metal, cyl(0.025, 0.025, 0.6, 6), M(bw - 0.3, eY + 0.2, bd - 0.15));
+    add(m.paint, box(0.8, 0.55, 0.3), M(-bw * 0.55, fy, bd + 0.35), 0xe4e6e4); add(m.dark, new THREE.CircleGeometry(0.2, 16), M(-bw * 0.55 - 0.12, fy + 0.28, bd + 0.505)); icicles(m, inst, Gm.clone().multiply(M(0, 0, zc)), W, D + 0.1, () => eY - 0.05, r, 5, (x, s) => s > 0 && Math.abs(x - 0.25) < 1.05);
     if (hall) {
-      const t = new THREE.MeshStandardMaterial({ map: T.sign(h.sign ?? ['마을회관'], { w: 1024, h: 256, size: 118, bg: '#f4f0e4', fg: '#2c4636', border: '#3f7a62' }), roughness: 0.7 }); B.add(t, box(3.4, 0.85, 0.08), M(0.25, fy + 2.72, zc + bd + 1.2)); const uv = B.map.get(t)[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.4, uv.getY(i) / 0.85);
+      const t = new THREE.MeshStandardMaterial({ map: T.sign(h.sign ?? ['마을회관'], { w: 1024, h: 256, size: 118, bg: '#f4f0e4', fg: '#2c4636', border: '#3f7a62' }), roughness: 0.7 }); B.add(t, box(3.4, 0.85, 0.08), M(0.25, fy + 2.26, zc + bd + 1.2)); const uv = B.map.get(t)[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.4, uv.getY(i) / 0.85);
       const fx = -bw + 0.1, fz = zc + bd + 2.6; B.add(m.metal, cyl(0.045, 0.035, 6.5, 8), M(fx, 0, fz), 0xffffff); B.add(m.metal, sph(0.09), M(fx, 6.55, fz), 0xd8b04a); B.add(m.cloth, gridGeo(14, 6, (u, v) => [fx + 0.05 + u * 1.15, 6.3 - v * 0.75 - u * u * 0.28, fz + Math.sin(u * 7) * 0.09 * u], { orient: () => [fx, 0, 0] }), null, 0x2f8f5b); col(fx, fz, 0.08, 0.08, 6);
-      for (let i = 0; i < 3; i++) { B.add(m.pale, box(1.5, 0.06, 0.34), M(2.9, 0.79, zc + bd + 1.15 + i * 0.001)); } B.add(m.stone, box(0.12, 0.42, 0.3), M(2.3, 0.35, zc + bd + 1.15)); B.add(m.stone, box(0.12, 0.42, 0.3), M(3.5, 0.35, zc + bd + 1.15)); snowSlab(B, m, M(2.9, 0.85, zc + bd + 1.15), 1.46, 0.32, 0.1); col(2.9, zc + bd + 1.15, 0.75, 0.18, 0.92);
+      for (let i = 0; i < 3; i++) { B.add(m.pale, box(1.5, 0.06, 0.105), M(2.9, 0.79, zc + bd + 1.035 + i * 0.115)); } B.add(m.stone, box(0.12, 0.44, 0.3), M(2.3, 0.35, zc + bd + 1.15)); B.add(m.stone, box(0.12, 0.44, 0.3), M(3.5, 0.35, zc + bd + 1.15)); snowSlab(B, m, M(2.9, 0.85, zc + bd + 1.15), 1.46, 0.32, 0.1); col(2.9, zc + bd + 1.15, 0.75, 0.18, 0.92);
     }
   }
 
@@ -194,11 +215,16 @@ export function buildHouse(world, h) {
     for (const [[ax, az], [bx, bz]] of segs) {
       const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.5), dx = (bx - ax) / L, dz = (bz - az) / L, ang = Math.atan2(dx, dz); col((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) / 2 + hw, Math.abs(bz - az) / 2 + hw, wallH + 0.25);
       const top = Array.from({ length: n + 1 }, (_, i) => V3(ax + (dx * L * i) / n, wallH + (noise(i * 0.7 + ax, az) - 0.5) * 0.07, az + (dz * L * i) / n)), low = top.map((p) => V3(p.x, 0, p.z));
-      B.add(m.mud, sweep(low, [[-hw * 0.72, -0.3], [-hw * 0.72, wallH - 0.05], [hw * 0.72, wallH - 0.05], [hw * 0.72, -0.3]]), null, 0xb9a68c);
+      B.add(m.mud, solidSweep(low, [[-hw * 0.72, -0.3], [-hw * 0.72, wallH - 0.05], [hw * 0.72, wallH - 0.05], [hw * 0.72, -0.3]]), null, 0xb9a68c);
       for (let y = 0.1, row = 0; y < wallH - 0.08; y += 0.225, row++) for (let d = (row % 2) * 0.16 + 0.1; d < L; ) { const w = r.range(0.24, 0.44); for (const s of [1, -1]) { const X = ax + dx * (d + w / 2) - dz * s * hw * 0.62, Z = az + dz * (d + w / 2) + dx * s * hw * 0.62; inst.rock.add(Gm.clone().multiply(M(X, y + r.range(-0.02, 0.02), Z, r.range(-0.12, 0.12), ang + r.range(-0.12, 0.12), r.range(-0.1, 0.1), [r.range(0.12, 0.16), r.range(0.135, 0.16), w * 0.62])), r.pick([0xb6b0a4, 0x9c978d, 0x8b877f, 0xc4bba9, 0xa59a88])); } d += w; }
-      if (roofed) { for (const s of [1, -1]) { B.add(m.tile, sweep(top, [[0, 0.24], [s * 0.42, 0.02]])); B.add(m.tile, sweep(top, [[0, 0.17], [s * 0.4, -0.04]])); for (let d = 0.1; d < L; d += 0.24) { const X = ax + dx * d, Z = az + dz * d; B.add(m.tile, tube([V3(X, wallH + 0.26, Z), V3(X - dz * s * 0.43, wallH + 0.035, Z + dx * s * 0.43)], 0.05, 6)); } } }
+      if (roofed) { B.add(m.tile, solidSweep(top, [[-0.42, 0.02], [0, 0.24], [0.42, 0.02], [0.4, -0.04], [-0.4, -0.04]])); for (const s of [1, -1]) { for (let d = 0.1; d < L; d += 0.24) { const X = ax + dx * d, Z = az + dz * d; B.add(m.tile, tube([V3(X, wallH + 0.26, Z), V3(X - dz * s * 0.43, wallH + 0.035, Z + dx * s * 0.43)], 0.05, 6)); } } }
       const w0 = roofed ? 0.36 : hw + 0.05, b0 = roofed ? 0.08 : 0.0, h1 = roofed ? 0.4 : 0.24;
-      B.add(m.snow, sweep(top, [[-w0, b0 - 0.06], [-w0 * 0.96, b0 + 0.07], [-w0 * 0.55, h1 * 0.9], [0, h1 + 0.03], [w0 * 0.55, h1 * 0.9], [w0 * 0.96, b0 + 0.07], [w0, b0 - 0.06]], (a, b, i, k, nn) => { const e = i === 0 || i === nn - 1 ? 0.75 : 1; const q = noise(i * 0.55 + ax * 3, k * 0.6 + az); return [a * (0.85 + 0.3 * q) * e, k === 0 || k === 6 ? b : b * e + (q - 0.5) * 0.1]; }));
+      B.add(m.snow, solidSweep(top, [[-w0, b0 - 0.06], [-w0 * 0.96, b0 + 0.07], [-w0 * 0.55, h1 * 0.9], [0, h1 + 0.03], [w0 * 0.55, h1 * 0.9], [w0 * 0.96, b0 + 0.07], [w0, b0 - 0.06]], (a, b, i, k, nn) => { const e = i === 0 || i === nn - 1 ? 0.75 : 1; const q = noise(i * 0.55 + ax * 3, k * 0.6 + az); return [a * (0.85 + 0.3 * q) * e, k === 0 || k === 6 ? b : b * e + (q - 0.5) * 0.1]; }));
+    }
+    // 모서리: 두 담이 만나는 틈을 돌과 눈으로 메운다
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      const X = a * yw, Z = b * yd; for (let y = 0.1; y < wallH - 0.05; y += 0.225) inst.rock.add(Gm.clone().multiply(M(X + a * 0.09, y + r.range(-0.02, 0.02), Z + b * 0.09, r.range(-0.1, 0.1), r() * 6, r.range(-0.1, 0.1), [r.range(0.19, 0.22), 0.15, r.range(0.19, 0.22)])), r.pick([0xb6b0a4, 0x9c978d, 0x8b877f, 0xa59a88]));
+      const w = roofed ? 0.45 : 0.33, sy = wallH + (roofed ? 0.04 : -0.05); if (roofed) B.add(m.tile, box(0.84, 0.08, 0.84), M(X, wallH - 0.03, Z)); B.add(m.snow, new THREE.SphereGeometry(1, 20, 8, 0, 7, 0, Math.PI / 2), M(X, sy, Z, 0, 0, 0, [w, roofed ? 0.41 : 0.33, w])); B.add(m.snow, flip(new THREE.CircleGeometry(w, 20)), M(X, sy, Z, -Math.PI / 2));
     }
     if (h.gate === 'roof') { for (const s of [-1, 1]) { B.add(m.woodIn, box(0.24, 2.5, 0.24), M(gx + s * 1.2, 0, yd), 0xa07c5c); col(gx + s * 1.25, yd, 0.2, 0.25, 3); B.add(m.woodIn, box(1.02, 1.95, 0.07), M(gx + s * 1.14, 0.16, yd - 0.62, 0, s * 1.35), 0x9a7450); for (const q of [0.45, 1.1, 1.75]) B.add(m.metal, box(0.95, 0.05, 0.1), M(gx + s * 1.14, q, yd - 0.62, 0, s * 1.35), 0x55504a); } B.add(m.woodIn, box(2.7, 0.24, 0.26), M(gx, 2.35, yd)); B.add(m.woodIn, box(2.4, 0.12, 0.2), M(gx, 0, yd)); hanokRoof(B, m, { W: 2.0, D: 1.05, H: 0.85, t0: 0, lift: 0.14, seed: h.seed + 20, wallX: 1.25, eave: 0.8, snowT: 0.17 }, M(gx, 2.42, yd)); camBox(...Object.values(toW(gx, 0, yd)), 2, 1.05, h.rot, y0 + 2.4, y0 + 3.4); lamp(gx, 2.15, yd + 0.5, 0.8); }
     else if (h.gate === 'twig') for (const s of [-1, 1]) { B.add(m.wood, cyl(0.09, 0.07, 1.75, 8), M(gx + s * 1.25, 0, yd)); col(gx + s * 1.3, yd, 0.12, 0.15, 1.8); if (s > 0) { for (let i = 0; i < 15; i++) B.add(m.wood, tube([V3(0, r.range(0, 0.1), 0), V3(r.range(-0.03, 0.03), 0.7, 0.02), V3(r.range(-0.04, 0.04), r.range(1.25, 1.55), 0)], 0.018, 5), M(gx + 1.2, 0, yd - 0.12 - i * 0.085)); for (const q of [0.35, 1.05]) B.add(m.wood, box(0.05, 0.05, 1.35), M(gx + 1.17, q, yd - 0.72)); } }
