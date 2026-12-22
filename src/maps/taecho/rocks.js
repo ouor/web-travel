@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { M, V3, lerp, rng, ss } from '../../lib/util.js';
+import { SOIL, patched } from './look.js';
+import { BIG, POOLS, VENTS, edge, fb, height, mid, open, poolD, poolPoint, shore, slope, terraceK } from './layout.js';
+
+const tab = (() => { const r = rng(99), t = new Float32Array(4096); for (let i = 0; i < 4096; i++) t[i] = r(); return t; })(), hs = (i, j, k) => tab[(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 7 & 4095];
+function n3(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let f = x - i, g = y - j, h = z - k; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); h = h * h * (3 - 2 * h); const L = (a, b, t) => a + (b - a) * t; return L(L(L(hs(i, j, k), hs(i + 1, j, k), f), L(hs(i, j + 1, k), hs(i + 1, j + 1, k), f), g), L(L(hs(i, j, k + 1), hs(i + 1, j, k + 1), f), L(hs(i, j + 1, k + 1), hs(i + 1, j + 1, k + 1), f), g), h); }
+/** 가까운 두 점까지의 거리. 갈라진 틈과 뭉글뭉글한 덩어리에 쓴다 */
+function wor(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let a = 9, b = 9; for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) { const I = i + p, J = j + q, K = k + r, dx = I + hs(I, J, K) - x, dy = J + hs(I + 57, J, K + 13) - y, dz = K + hs(I, J + 91, K + 7) - z, d = dx * dx + dy * dy + dz * dz; if (d < a) { b = a; a = d; } else if (d < b) b = d; } return [Math.sqrt(a), Math.sqrt(b)]; }
+
+const balls = {};
+/** 잘게 나눈 공. 모양마다 다시 만들지 않는다 */
+function ball(d) { if (balls[d]) return balls[d]; let g = new THREE.IcosahedronGeometry(1, d); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g, 1e-4); return (balls[d] = { p: g.attributes.position.array, i: g.index.array }); }
+/** 공의 각 방향 v 를 f(v) => [x,y,z] 로 옮긴 바위 */
+function shaped(d, f) { const b = ball(d), n = b.p.length, p = new Float32Array(n); for (let k = 0; k < n; k += 3) { const q = f(b.p[k], b.p[k + 1], b.p[k + 2]); p[k] = q[0]; p[k + 1] = q[1]; p[k + 2] = q[2]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(b.i, 1)); g.computeVertexNormals(); return g; }
+
+/** 모난 용암 덩어리: 여러 평면으로 깎은 뒤 갈라진 틈과 거친 겉을 더한다 */
+function clinker(seed, { flat = 1, planes = 13, rough = 0.2, round = 0.35, crack = 0.12 } = {}) {
+  const r = rng(seed), P = Array.from({ length: planes }, () => { const z = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s, r.range(0.62, 0.98)]; }), o = r() * 90;
+  return (x, y, z) => {
+    let d = 1.15; for (const p of P) { const c = x * p[0] + y * p[1] + z * p[2]; if (c > 0.05) d = Math.min(d, p[3] / c); } d = lerp(d, 0.92, round);
+    const big = n3(x * 1.9 + o, y * 1.9, z * 1.9) - 0.5, m = n3(x * 4.6 + o, y * 4.6 + 9, z * 4.6) - 0.5, s = n3(x * 11 + o, y * 11, z * 11 + 5) - 0.5, [a, b] = wor(x * 2.3 + o, y * 2.3, z * 2.3 + o); d *= 1 + big * rough * 1.5 + m * rough * 0.95 + s * rough * 0.5 - crack * (1 - ss(0.02, 0.2, b - a)) + (0.5 - a) * rough * 0.4; return [x * d, y * d * flat, z * d];
+  };
+}
+/** 꽃양배추처럼 뭉친 유황 */
+function cauli(seed) { const o = rng(seed)() * 60; return (x, y, z) => { const a = wor(x * 1.9 + o, y * 1.9, z * 1.9), b = wor(x * 4.4 + o, y * 4.4 + 3, z * 4.4), c = wor(x * 9.5, y * 9.5 + o, z * 9.5), d = 0.66 + Math.max(0, 0.62 - a[0]) * 0.72 + Math.max(0, 0.6 - b[0]) * 0.26 + Math.max(0, 0.6 - c[0]) * 0.1; return [x * d, (y > 0 ? y * 0.95 : y * 0.5) * d, z * d]; }; }
+/** 스트로마톨라이트: 얕은 바다에서 미생물이 층층이 쌓아 올린 둥근 기둥 */
+function stroma(seed) { const o = rng(seed)() * 60; return (x, y, z) => { const a = wor(x * 1.7 + o, y * 1.2, z * 1.7), n = n3(x * 2.4 + o, y * 2.4, z * 2.4) - 0.5, h = y > 0 ? Math.pow(y, 0.62) : y, R = Math.pow(Math.max(0, 1 - Math.abs(y) ** 3.2), 0.42) / Math.max(0.12, Math.hypot(x, z)) * Math.hypot(x, z), neck = y < 0.2 ? lerp(0.74, 1, ss(-0.7, 0.2, y)) : 1, l = 1 + 0.035 * Math.sin(h * 21 + n * 6), s = (1 + n * 0.26 + Math.max(0, 0.5 - a[0]) * 0.22) * neck * l, t = Math.hypot(x, z) || 1e-4; return [(x / t) * R * s, h * (1 + n * 0.16) + Math.max(0, 0.5 - a[0]) * 0.1, (z / t) * R * s]; }; }
+/** 앉기 좋은 납작한 바위. 윗면을 y=0 에 맞춘다 */
+function slab(seed) { const f = clinker(seed, { flat: 1, planes: 11, rough: 0.13, round: 0.45, crack: 0.05 }), o = seed; return (x, y, z) => { const p = f(x, y, z); const t = 0.018 * (n3(p[0] * 3 + o, 2, p[2] * 3) - 0.5); if (p[1] > 0) p[1] = Math.min(p[1] * 0.6 - 0.12, t); else p[1] = p[1] * 0.75 - 0.12; return p; }; }
+
+/** 거리에 따라 성긴 모양으로 바꾸고, 보이지 않는 것은 건너뛰는 인스턴스 무리 */
+export class Field {
+  constructor(world, mat) { this.world = world; this.mat = mat; this.kinds = []; this.at = V3(1e9, 0, 0); this.dir = V3(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); }
+  kind(shape, details, cuts, cast = true) { this.kinds.push({ geos: details.map((d) => shaped(d, shape)), cuts, cast, m: [], c: [], s: [], n: 0 }); return this.kinds.length - 1; }
+  add(k, mtx, col, r) { const K = this.kinds[k], e = mtx.elements; K.m.push(e); K.c.push(col); K.s.push(e[12], e[13], e[14], r); K.n++; }
+  build() {
+    for (const K of this.kinds) { const n = K.n; K.M = new Float32Array(n * 16); K.m.forEach((e, i) => K.M.set(e, i * 16)); K.C = new Float32Array(K.c.flat()); K.S = new Float32Array(K.s); K.mesh = K.geos.map((g, l) => { const m = new THREE.InstancedMesh(g, this.mat, Math.max(1, l ? n : Math.min(n, 140))); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3); m.frustumCulled = false; m.castShadow = K.cast && l < K.geos.length; m.receiveShadow = true; m.count = 0; this.world.scene.add(m); return m; }); K.m = K.c = K.s = null; }
+    this.world.onUpdate(({ camera }) => this.update(camera));
+  }
+  update(camera) {
+    camera.updateMatrixWorld(); const p = camera.position, d = camera.getWorldDirection(V3()); if (p.distanceToSquared(this.at) < 0.8 && d.dot(this.dir) > 0.9975) return; this.at.copy(p); this.dir.copy(d);
+    const F = this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).planes;
+    for (const K of this.kinds) {
+      const cnt = K.mesh.map(() => 0); for (let i = 0, o = 0; i < K.n; i++, o += 4) {
+        const x = K.S[o], y = K.S[o + 1], z = K.S[o + 2], r = K.S[o + 3], ds = Math.hypot(x - p.x, y - p.y, z - p.z); let vis = true; for (let f = 0; f < 5 && vis; f++) { const n = F[f].normal; vis = n.x * x + n.y * y + n.z * z + F[f].constant > -r * 1.6 - ds * 0.09 - 1; } if (!vis && ds > 26 + r * 6) continue; // 화면 밖이라도 가까우면 그림자를 드리운다
+        const q = ds / r; if (q > 330) continue; let l = 0; while (l < K.cuts.length && q > K.cuts[l]) l++; let m = K.mesh[l]; if (cnt[l] >= m.instanceMatrix.count) m = K.mesh[++l]; const c = cnt[l]++; m.instanceMatrix.array.set(K.M.subarray(i * 16, i * 16 + 16), c * 16); m.instanceColor.array.set(K.C.subarray(i * 3, i * 3 + 3), c * 3);
+      }
+      K.mesh.forEach((m, l) => { m.count = cnt[l]; m.visible = cnt[l] > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceColor.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, cnt[l] * 16); m.instanceColor.addUpdateRange(0, cnt[l] * 3); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
+    }
+  }
+}
+
+/** 인스턴스 색의 r = 녹, g = 석회, b = 유황. b 가 2 이상이면 스트로마톨라이트 */
+const rockMat = (world, uni) => patched(world, uni, 'rock', {}, { common: `${SOIL}float gW;vec3 gN;`, body: `{vec3 wn=toWorld(normal);float dist=length(vWP-cameraPosition),far=smoothstep(14.,80.,dist),gy=landH(vWP.xz);vec3 c,bp,W=triW(wn),z=vColor.rgb;float ro;float st=step(1.5,z.b);if(st>.5)z.b=0.;
+ vec4 nn=tri(vWP*.31,W);float low=1.-smoothstep(.0,.55,vWP.y-gy+(nn.g-.5)*.8);soil(vWP,vec4(0.,z.g+low*z.g*.8,z.r+(nn.r-.5)*.5+low*.12,z.b),vec3(1.25,.0,0.),far,c,ro,bp,gW,W);
+ if(st>.5){float y=vWP.y*13.+nn.r*3.;float b=sin(y*2.4)*.5+.5;c=mix(vec3(.115,.088,.060),vec3(.27,.205,.135),b*.65+nn.b*.35);c=mix(c,mix(vec3(.060,.045,.030),vec3(.105,.105,.035),nn.r),smoothstep(.25,.75,wn.y+(nn.g-.5)*.9)*.75);c*=.7+.5*tri(vWP*1.1,W).b;bp=triN(vWP*.9,W,1.)*1.1+vec3(0.,cos(y*2.4)*.22,0.)*W.y;float wt=smoothstep(.42,.08,vWP.y+(nn.g-.5)*.25);c*=1.-.45*wt;gW=max(wt,.35);ro=mix(.8,.35,wt);}
+ float ao=smoothstep(-.12,.42,vWP.y-gy);diffuseColor.rgb=c*mix(.55,1.,ao)*mix(.72,1.06,smoothstep(-.6,.7,wn.y));roughnessFactor=ro;gN=normalize(wn-bp*mix(1.15,.3,far));normal=normalize((viewMatrix*vec4(gN,0.)).xyz);}`,
+  out: 'if(gW>.05){vec3 V=normalize(vWP-cameraPosition),R=reflect(V,gN);R.y=abs(R.y);outgoingLight+=mix(gLo,gHi,smoothstep(0.,.8,R.y))*(.015+.3*pow(1.-max(dot(-V,gN),0.),4.))*gW;}outgoingLight=min(outgoingLight,vec3(1.));' });
+
+/** 바위·유황·스트로마톨라이트를 놓고 충돌과 앉을 자리를 등록한다 */
+export function buildRocks(world, uni) {
+  const F = new Field(world, rockMat(world, uni)), r = rng(515), big = [1, 2, 3, 4].map((s) => F.kind(clinker(s * 11, { planes: 12 + s, rough: 0.25 + s * 0.015, flat: 0.86 }), [20, 9, 4, 1], [6, 15, 36])), knob = [5, 6].map((s) => F.kind(clinker(s * 11, { round: 0.4, rough: 0.34, crack: 0.2, flat: 0.8 }), [14, 6, 2], [8, 22])), sul = [1, 2, 3].map((s) => F.kind(cauli(s * 7), [20, 10, 4, 2], [7, 17, 40])), dome = [1, 2, 3].map((s) => F.kind(stroma(s * 5), [16, 8, 3], [9, 24])), flat = [3, 4].map((s) => F.kind(slab(s * 17), [20, 9, 4], [10, 30]));
+  const colOf = (x, z) => { const n = fb(x * 0.052 + 9, z * 0.052 - 4, 3), pd = poolD(x, z); return [ss(0.46, 0.62, n) * 0.62 + r.range(-0.1, 0.12), Math.max(pd < 1.6 ? 0.42 * (1 - ss(0.2, 1.6, pd)) : 0, terraceK(x, z) * 0.5), 0]; };
+  /** 바위 하나. sink 는 땅에 묻히는 비율. 허리보다 큰 것은 막고, 작은 것은 밟고 넘는다 */
+  const put = (x, z, s, o = {}) => { const k = o.kind ?? r.pick(s < 0.34 ? knob : big), y = height(x, z), S = [s * r.range(0.82, 1.25), s * r.range(0.68, 1.02), s * r.range(0.82, 1.25)], m = M(x, y + S[1] * (o.lift ?? 0.22), z, r.range(-0.3, 0.3), r() * 6.28, r.range(-0.3, 0.3), S); F.add(k, m, o.col ?? colOf(x, z), s * 1.15); if (s > 0.36 && !o.free) world.addCyl(x, z, s * 0.78, y + S[1] * 0.92); };
+  const heap = (x, z, n, s, spread, chk = true) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (chk && !open(px, pz, 0.25)) continue; put(px, pz, s * r.range(0.35, 1.1) * (1 - (d / spread) * 0.45)); } };
+  const nearCam = (x, z) => Math.hypot(x - 6.6, z - 15.5) < 2.2 || Math.hypot(x - 1.6, z - 27) < 2.4;
+  // 온천 뒤와 비탈 아래에 쌓인 용암
+  for (let i = 0; i < 74; i++) { const a = lerp(3.05, 6.0, i / 73) + r.range(-0.02, 0.02), k = 1.13 + r() * 0.1, [x, z] = poolPoint(BIG, a, k); if (a > 5.35 && r() < 0.45) continue; put(x, z, r.range(0.7, 1.9) * (a > 5.3 ? 0.5 : 1), { lift: 0.32 }); if (r() < 0.8) { const [u, v] = poolPoint(BIG, a, k + r.range(0.08, 0.2)); if (open(u, v, 0.6)) put(u, v, r.range(0.4, 1.3) * (a > 5.3 ? 0.6 : 1)); } }
+  for (let i = 0; i < 44; i++) { const [x, z] = poolPoint(BIG, r.range(-0.25, 2.2), 1.16 + r() * 0.24); if (!nearCam(x, z) && Math.abs(x - 6.6) > 1.6) put(x, z, r.range(0.12, 0.62)); }
+  POOLS.slice(1).forEach((p) => { const n = Math.round(p.R * 3.2); for (let i = 0; i < n; i++) { const a = r() * 6.283, [x, z] = poolPoint(p, a, 1 + r.range(0.75, 2.2) / p.R); if (open(x, z, 0.35) && Math.abs(x - mid(z)) > 2.2) put(x, z, r.range(0.12, 0.7) * (r() < 0.15 ? 1.6 : 1)); } });
+  for (let i = 0; i < 34000 && F.kinds.slice(0, 6).reduce((a, k) => a + k.n, 0) < 6800; i++) {
+    const x = r.range(-78, 84), z = r.range(-176, 46), e = edge(x, z); if (e > 0.94 || nearCam(x, z)) continue; const sl = slope(x, z), d = Math.abs(x - mid(z)), n = fb(x * 0.13 + 70, z * 0.13, 3), toe = ss(0.12, 0.5, sl) * (1 - ss(1.4, 2.2, sl)), far = ss(26, 60, Math.abs(x)) * 0.62; let p = (0.05 + toe * 0.95) * ss(0.33, 0.55, n) * (1 - far); if (d < 4) p *= 0.1; if (z - shore(x) < 0) p *= 0.35; if (r() > p || !open(x, z, 0.4)) continue;
+    const s = (0.12 + 1.5 * r() ** 2.4) * (0.75 + 0.8 * toe); put(x, z, s); if (s > 0.55) for (let k = 0; k < 3; k++) { const a = r() * 6.28, q = s * r.range(0.8, 1.5), u = x + Math.cos(a) * q, v = z + Math.sin(a) * q; if (open(u, v, 0.3)) put(u, v, s * r.range(0.18, 0.5)); }
+  }
+  for (const [x, z, n, s, w] of [[-17, -12, 22, 1.3, 5], [9.8, -27, 9, 0.85, 2.6], [8.2, -22.5, 10, 0.8, 1.8], [7.6, -12, 8, 0.7, 1.7], [12.6, -9.8, 14, 1.0, 3], [1.4, -12, 5, 0.3, 2], [0.8, -26.5, 9, 0.8, 2], [-1, -39, 6, 0.6, 1.8], [10.8, -34, 12, 1.0, 2.6], [15, 9, 14, 0.9, 3], [9.4, 18.6, 12, 0.75, 2], [13, -54, 9, 0.8, 2], [25, -140, 10, 0.8, 4], [8, -143, 10, 0.9, 3.5], [30, -152, 9, 1.1, 5], [3.5, -153, 12, 1.4, 4.5]]) heap(x, z, n, s, w);
+  // 유황: 구멍 둘레에 큰 덩어리가 모이고 바깥으로 작아진다
+  VENTS.forEach(([x, z, k, R], i) => { const n = Math.round(10 + R * 7 * k); for (let j = 0; j < n; j++) { const a = r() * 6.283, d = r() ** 0.8 * R * 0.85, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d * 0.8; if (poolD(u, v) < 0.5 || terraceK(u, v) > 0.6 || (i === 1 && Math.abs(u - 6.6) < 1.1 && v > 14.4)) continue; const s = (0.5 * (1 - d / R) + 0.12) * r.range(0.5, 1.25) * (0.7 + k * 0.5); F.add(r.pick(sul), M(u, height(u, v) + s * 0.12, v, r.range(-0.25, 0.25), r() * 6.28, r.range(-0.25, 0.25), [s, s * r.range(0.7, 1.15), s]), [0, r() < 0.12 ? 0.5 : 0, r.range(0.95, 1.3)], s); if (s > 0.42) world.addCyl(u, v, s * 0.7, height(u, v) + s * 0.75); } });
+  // 얕은 바다의 스트로마톨라이트
+  let n = 0; for (let i = 0; i < 2600 && n < 300; i++) { const x = r.range(9, 36), z = r.range(-166, -149.5), y = height(x, z), g = fb(x * 0.2 + 4, z * 0.2, 2); if (y > -0.04 || y < -1.3 || g < 0.43 || (Math.abs(x - 20.5) < 1.6 && z > -156)) continue; const s = (0.14 + 0.36 * r() ** 1.5) * (g > 0.55 ? 1.25 : 0.9), top = r.range(0.06, 0.42), h = Math.max(0.16, (top - y + 0.12) / 1.25); F.add(r.pick(dome), M(x, y + h * 0.35, z, 0, r() * 6.28, 0, [s, h, s]), [0, 0, 2], s * 1.3); world.addCyl(x, z, s * 0.86, y + h * 1.33); n++; }
+  // 앉기 좋은 바위
+  for (const [x, z, yaw, s] of [[3.6, 26.4, Math.PI + 0.15, 0.72], [6.2, 8.8, -1.75, 0.6], [-2.6, -24.6, -1.9, 0.6], [6.6, -65.5, -1.2, 0.62], [9.2, -99.4, 0.95, 0.6], [17.4, -147.4, Math.PI - 0.1, 0.72], [24.6, -145.6, Math.PI + 0.2, 0.62]]) { const y = height(x, z), t = y + 0.37; F.add(flat[(n = (n + 1) % 2)], M(x, t, z, 0, r() * 6.28, 0, [s, 0.62, s]), [0.18, 0.1, 0], s * 1.2); world.addSeat({ x: x + Math.sin(yaw) * 0.12, z: z + Math.cos(yaw) * 0.12, y: t - 0.01, yaw }); world.addCyl(x, z, s * 0.66, t); }
+  F.build(); return F;
+}
