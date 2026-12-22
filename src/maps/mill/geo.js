@@ -83,6 +83,10 @@ export class Geo {
   }
 }
 
+/** 같은 형상에 저마다 다른 자리에서 쌓는 손. 여럿이 한 구역에 번갈아 담아도 서로의 자리를 흐트러뜨리지 않는다 */
+export class Hand { constructor(g) { this.g = g; this.e = null; } at(m) { this.e = m ? m.elements : null; return this; } get n() { return this.g.n; } get a() { return this.g.a; } get aM() { return this.g.aM; } set aM(v) { this.g.aM = v; } }
+for (const k of ['room', 'v', 'move', 'f3', 'quad', 'tri', 'box', 'beam', 'add', 'lathe', 'cyl', 'rod']) Hand.prototype[k] = function (...a) { const { g } = this; g.e = this.e; const r = g[k](...a); return r === g ? this : r; };
+
 /** 바퀴. 축은 x. 테, 살, 통 */
 export function wheel(G, m, x, y, z, r, { spokes = 6, rim = 0.05, w = 0.06, hub = 0.07, sp = 0.02, seg = 24, rimM = m } = {}) {
   G.lathe(rimM, x + w / 2, y, z, [[r - rim, 0], [r, 0], [r, 0], [r, w], [r, w], [r - rim, w], [r - rim, w], [r - rim, 0]], seg, { rz: Math.PI / 2 }); G.cyl(m, x + w * 0.8, y, z, hub, hub, w * 1.6, 10, { rz: Math.PI / 2 });

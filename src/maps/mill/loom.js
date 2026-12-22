@@ -3,7 +3,7 @@ import { clamp } from '../../lib/util.js';
 import { NOISE } from '../../lib/materials.js';
 import { bar, K, M, mat, seed, tint, V3, wall, wheel } from './geo.js';
 import { MILL, ROOMS } from './layout.js';
-import { airUniforms, S } from './look.js';
+import { airUniforms } from './look.js';
 import { len, sides } from './arch.js';
 import { barrel, crate, sack } from './canal.js';
 import { GAS, glow, m, paint } from './site.js';
@@ -91,4 +91,3 @@ export function dustLight(world) {
 }
 export const inMill = (p) => p.x > ROOMS[0].x0 && p.x < ROOMS[0].x1 && p.z > ROOMS[0].z0 && p.z < ROOMS[0].z1 && p.y < 4;
 export const loomNear = (p) => clamp(1 - Math.hypot(Math.max(0, MILL.x0 - p.x, p.x - MILL.x1), Math.max(0, MILL.z0 - p.z, p.z - MILL.z1), Math.max(0, p.y - 4)) / 34);
-void S;

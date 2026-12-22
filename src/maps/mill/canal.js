@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { fbm, lerp, ss } from '../../lib/util.js';
-import { bar, K, M, mat, tint, V3, wall } from './geo.js';
+import { K, M, mat, tint, V3, wall } from './geo.js';
 import { BOBBIN, BRIDGE, BROW, deck, half, LANE, land, LOCK, MARKET, RISE, WH, WL, YARD } from './layout.js';
 import { chimney, door, gable, gasLamp, sides } from './arch.js';
-import { cloth, glow, m, paint, pane } from './site.js';
+import { cloth, m, paint, pane } from './site.js';
 
 const steps = (list) => list.flatMap(([a, b, s]) => { const n = Math.max(1, Math.round((b - a) / s)); return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n); });
 const street = (v, c, w) => 1 - ss(w - 0.6, w + 0.8, Math.abs(v - c));
 /** 흙이 드러난 정도 0~1. 길과 부두는 돌을 깔았다 */
 function bare(x, z) {
   if (z < 0) { if (z > -9.6 || (x > -3 && x < 11 && z > -62)) return 0.1; if (x > YARD.x0 && x < YARD.x1 && z > YARD.z0) return 0.42; if (x > 10 && z > -31) return 0.3; return 1; }
-  if (z < 17.5) return x > -48 && x < 6 ? 0.16 : x > 45 ? 0.5 : 0.3; if (z < MARKET.z1 + 1 && x > -76 && x < 58) return 0.1; const s = Math.max(street(x, BROW.x, BROW.hw), street(x, BOBBIN.x, BOBBIN.hw), street(x, LANE.x, LANE.hw) * 0.8); return z < 112 ? 1 - 0.9 * s : 1;
+  if (z < 17.5) return x > -48 && x < 6 ? 0.16 : x > 45 ? 0.5 : 0.3; if (z < MARKET.z1 + 1 && x > -76 && x < 58) return 0.1; const s = Math.max(street(z, 102.4, 3), ...[32, 60, -56, -84].map((c) => street(x, c, 3.6)), street(x, BROW.x, BROW.hw), street(x, BOBBIN.x, BOBBIN.hw), street(x, LANE.x, LANE.hw) * 0.8); return z < 112 ? 1 - 0.9 * s : 1;
 }
 /** 땅 한 장. 운하 자리는 비워 둔다. 가까이는 2m, 멀리는 성기게 */
 export function ground(world, mats) {
@@ -38,7 +38,7 @@ export function channel(s, mats) {
   strip(-460, 70.1, WL, 2); strip(69.9, 104, WH, 1); s.world.waters.push((p) => Math.hypot(Math.max(0, Math.abs(p.x - 68) - 3), p.z) + Math.max(0, p.y - 6)); s.world.waters.push((p) => 21 + Math.max(0, Math.abs(p.z) - 5)); // 갑문의 물소리, 운하의 잔물결
 }
 /** 물에서 올라오는 계단. q 는 어느 쪽 뭍인지 */
-const STAIRS = [{ x: -52, q: 1 }, { x: 30, q: -1 }, { x: 84, q: 1 }], GAPS = [...STAIRS.map((t) => [t.q, t.x - 1.4, t.x + 1.4]), [1, -29, -26], ...[50, 70].flatMap((x) => [[-1, x, x + 1.5], [1, x, x + 1.5]])];
+const STAIRS = [{ x: -52, q: 1 }, { x: 30, q: -1 }, { x: 84, q: 1 }], GAPS = [...STAIRS.map((t) => [t.q, t.x - 1.4, t.x + 1.4]), ...[50, 70].flatMap((x) => [[-1, x, x + 1.5], [1, x, x + 1.5]])];
 function stairs(s, { x, q }) { const y = land(x, 0), lo = x > 70 ? WH : WL, h = half(x), n = 7, w = 1.5; for (let i = 0; i < n; i++) { const G = s.raw(x, 0), t = lerp(lo - 0.55, y, (i + 1) / n), X = x + (i - n / 2) * 0.34; G.box(m.cope, X, lo - 1, q * (h - w / 2), 0.36, t - lo + 1, w); } s.floor(x - 1.3, x + 1.2, Math.min(q * (h - w), q * (h + 0.7)), Math.max(q * (h - w), q * (h + 0.7)), (px) => lerp(lo - 0.55, y, Math.min(1, Math.max(0, (px - x + 1.2) / 2.2)))); }
 
 /** 좁은 갑문. 아래 문은 열려 벽에 붙어 있고, 위 문은 닫혀 틈마다 물이 샌다 */
@@ -60,7 +60,7 @@ export function lock(s) {
   // 갑문지기 집
   const X0 = 53, X1 = 61.5, Z0 = 11, Z1 = 16.5, y = RISE, S = sides(X0, X1, Z0, Z1), H = s.raw(57, 13), W = (x, o = {}) => ({ x, y: y + 0.95, w: 0.95, h: 1.15, d: 0.16, pane: pane(1, 0.9, s.r()), nx: 3, ny: 4, head: 0.2, ...o }); wall(H, m.white, ...S.n, y, y + 3, [W(1.6), { x: 4.25, y, w: 0.95, h: 2.1, d: 0.2, sill: false, pane: m.black }, W(6.9)], { stone: m.stone }); wall(H, m.white, ...S.s, y, y + 3, [W(2), W(6.4)], { stone: m.stone }); wall(H, m.white, ...S.e, y, y + 3, [W(2.7)], { stone: m.stone }); wall(H, m.white, ...S.w, y, y + 3, [W(2.7)], { stone: m.stone }); gable(H, m.slate, X0, X1, Z0, Z1, y + 3, 1.9, 'x', { wallM: m.white, end: 0.3 });
   H.at(M(57.25, y, Z0, 0, Math.PI)); door(s, H, 0, 0, 0, { c: 0x23352b, fan: false, step: 0, h: 2 }); H.at(null); chimney(s, s.put(0, 0, 0, 0), X0 + 0.5, y + 4, (Z0 + Z1) / 2, 0.6, 0.9, 1.7, 2, { smoke: 1, at: M() }); s.mass(X0, X1, Z0, Z1, y + 4.6);
-  bench(s, 60, 10.55, Math.PI, y); s.sign('lock', 1.3, 0.5, M(55, y + 2.35, Z0 - 0.03, 0, Math.PI), { lit: 0.12 }); gasLamp(s, 52.4, 9.6, y); gasLamp(s, 66, -5.2, y); gasLamp(s, 46.5, 7.6, land(46.5, 7.6));
+  bench(s, 60, 10.55, Math.PI, y); s.sign('lock', 1.3, 0.5, M(55, y + 2.35, Z0 - 0.03, 0, Math.PI), { lit: 0.12 }); gasLamp(s, 52.4, 9.6, y); gasLamp(s, 66, -5.2, y); gasLamp(s, 43.6, 8.8, land(43.6, 8.8));
   for (let i = 0; i < 9; i++) { const x = 62.3 + (i % 5) * 0.62, z = 14 + Math.floor(i / 5) * 0.7; H.lathe(tint(paint(0x9c5636, 0.9, 0.6), s.r.range(0.7, 1.1)), x, y, z, [[0.1, 0], [0.17, 0.26], [0.19, 0.26], [0.19, 0.31], [0.15, 0.31], [0.14, 0.24], [0, 0.24]], 9); } // 빈 화분
 }
 export const bollard = (s, x, z) => { s.put(x, z).lathe(m.ironR, 0, 0, 0, [[0.2, 0], [0.13, 0.1], [0.11, 0.42], [0.18, 0.52], [0.18, 0.6], [0.1, 0.68], [0, 0.7]], 10); s.world.addCyl(x, z, 0.17, land(x, z) + 0.7); };

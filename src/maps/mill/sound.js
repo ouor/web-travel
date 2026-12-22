@@ -1,5 +1,5 @@
 import { clamp } from '../../lib/util.js';
-import { FOUNDRY, STACK, TOWER, VIA } from './layout.js';
+import { FOUNDRY, TOWER } from './layout.js';
 import { inMill, loomNear } from './loom.js';
 import { engineNear } from './engine.js';
 
@@ -18,5 +18,4 @@ export function buildSound(world, st) {
     // 시계탑의 종. 옆집 지붕을 넘어 아득히 번진다
     if ((bell -= dt) < 0) { bell = 100 + r() * 40; const d = Math.hypot(p.x - TOWER.x0 - 3, p.z - TOWER.z0 - 4, (p.y - 29) * 0.7), g = 0.05 * clamp(1 - d / 230) ** 1.4 + 0.004; for (let q = 0; q < 5; q++) for (const [f, a, len] of [[196, 1, 3.4], [392, 0.55, 2.4], [470, 0.4, 1.9], [590, 0.3, 1.3], [785, 0.2, 0.9]]) sound.tone(f, len, g * a, { at: q * 2.1 }); }
   });
-  void STACK; void VIA;
 }

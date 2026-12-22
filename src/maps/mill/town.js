@@ -62,7 +62,7 @@ export function shop(s, G, at, x, w, id, { d = 7, h = 8.4, mt = m.brick, c = 0x1
 }
 const FACE = { n: PI, s: 0 };
 /** 시장 거리에 나란히 선 가게들. list: [간판, 폭, 옵션][] */
-function shops(s, x0, z, face, list) {
+export function shops(s, x0, z, face, list) {
   const w = list.reduce((a, l) => a + l[1], 0), at = face === 's' ? M(x0, 0, z) : M(x0 + w, 0, z, 0, FACE.n); let u = 0; const L = face === 's' ? list : [...list].reverse(); for (const [id, wd, o = {}] of L) { const X = face === 's' ? x0 + u : x0 + w - u - wd, d = o.d ?? 7, h = o.h ?? 8.4, G = s.zone(X + wd / 2, z).g.at(at); if (id === 'house') { house(s, G, at, u, wd, { y: 0.14, h: h - 1.5, d, mt: o.mt ?? m.brick, back: false, lit: 0.7 }); } else shop(s, G, at, u, wd, id, { y: 0.12, ...o, d, h }); G.at(null); s.mass(X, X + wd, face === 's' ? z - d : z, face === 's' ? z : z + d, h + 1.6); u += wd; }
 }
 /** 여섯 칸 집들 끝의 선술집. 모서리에 간판이 걸린다 */
@@ -106,7 +106,10 @@ export function hillside(s) {
   for (const [z, n] of [[55, 6], [58.6, 5], [63, 6], [69.5, 5], [73, 6], [80, 6], [86.5, 5], [91, 6]]) { const y = land(LANE.x, z) + 2.9; washing(s, [-14.8, y + 0.1, z], [-9.2, y, z + s.r.range(-0.8, 0.8)], n); }
   const r = s.r; for (let z = 53; z < 98; z += 5.5) { const q = r() < 0.5 ? -1 : 1, x = LANE.x + q * 1.55 + (q > 0 ? 0.1 : -0.1), y = land(x, z), G = s.raw(x, z); if (r() < 0.55) { barrel(s, G, x, y - 0.05, z, 1.05, 0x4a3a28); s.world.addCyl(x, z, 0.3, y + 0.85); } else { crate(s, G, x, y - 0.06, z, 0.6, 0.42, 0.5, r()); if (r() < 0.5) sack(s, G, x, y + 0.34, z, 1); s.world.addBox(x, z, 0.32, 0.3, 0, y + 0.6); } }
   pump(s, -13.4, 66.5, PI / 2); { const x = -10.75, z = 66.8, y = land(x, z), G = s.raw(x, z); G.box(m.stone, x, y - 0.2, z, 0.5, 0.62, 1.7); s.world.addBox(x, z, 0.25, 0.85, 0, y + 0.42); s.seat(x - 0.02, y + 0.42, z - 0.4, -PI / 2); s.seat(x - 0.02, y + 0.42, z + 0.4, -PI / 2); } gasLamp(s, -14.88, 60.2, land(-14.9, 60.2), { bracket: PI / 2, h: 2.9, i: 0.45 }); gasLamp(s, -9.15, 77, land(-9.2, 77), { bracket: -PI / 2, h: 2.9, i: 0.45 }); gasLamp(s, -14.88, 95, land(-14.9, 95), { bracket: PI / 2, h: 2.9, i: 0.45 });
-  bench(s, BROW.x - 2.3, 102.6, PI, land(BROW.x, 102.6) + 0.13, 1.5); bench(s, BOBBIN.x + 2.2, 102.6, PI, land(BOBBIN.x, 102.6) + 0.13, 1.5); // 언덕 꼭대기에서 도시를 내려다보는 자리
+  // 꼭대기 길 바깥을 두른 돌담. 그 너머는 걸어서 못 간다
+  for (let x = -100; x < 74; x += 5.8) { const X = x + 2.9, a = land(x, 105.3), b = land(x + 5.8, 105.3), G = s.raw(X, 105.3), t = tint(m.gritD, s.r.range(0.85, 1.1)); wall(G, t, [x + 5.8, 105.05], [x, 105.05], Math.min(a, b) - 0.4, Math.max(a, b) + 1.25); wall(G, t, [x, 105.55], [x + 5.8, 105.55], Math.min(a, b) - 0.4, Math.max(a, b) + 1.25); G.box(m.cope, X, Math.max(a, b) + 1.25, 105.3, 5.8, 0.14, 0.62); G.box(m.stone, x, Math.min(a, b) - 0.4, 105.3, 0.62, Math.abs(a - b) + 2.05, 0.7); }
+  s.block(-104, 76, 105.05, 105.6, 30);
+  bench(s, BROW.x - 2.3, 102.6, PI, land(BROW.x, 102.6) + 0.04, 1.5); bench(s, BOBBIN.x + 2.2, 102.6, PI, land(BOBBIN.x, 102.6) + 0.04, 1.5); // 언덕 꼭대기에서 도시를 내려다보는 자리
   { const x = 0.9, z = 88.2, y = land(x, z) + 0.12, G = s.raw(x, z); G.box(m.wood, x, y + 0.4, z, 0.34, 0.04, 0.34); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) G.box(m.wood, x + a * 0.14, y, z + b * 0.14, 0.035, 0.4, 0.035); for (const a of [-1, 1]) G.box(m.wood, x - 0.16, y + 0.42, z + a * 0.14, 0.035, 0.5, 0.035); for (const h of [0.55, 0.7, 0.84]) G.box(m.wood, x - 0.165, y + h, z, 0.025, 0.07, 0.3); s.world.addBox(x, z, 0.17, 0.17, 0, y + 0.43); s.seat(x + 0.01, y + 0.44, z, PI / 2); } // 문 앞에 내놓은 의자
 }
 export { mill, V3, mat, K, bar, door };
