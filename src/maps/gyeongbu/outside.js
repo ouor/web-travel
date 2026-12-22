@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { U, NOISE } from '../../lib/materials.js';
 import { buildArray, buildLeaves, buildNoise, buildTrack } from './textures.js';
 
-/** 창밖 풍경이 함께 쓰는 값. drift: 그림자를 구운 뒤 풍경이 움직인 거리, blur: 한 프레임에 지나가는 거리 */
+/** 창밖 풍경이 함께 쓰는 값. blur: 한 프레임에 지나가는 거리 */
 export const E = {
-  uBend: { value: 0 }, uDrift: { value: 0 }, uLamp: { value: 0 }, uBlur: { value: 0 }, uS: { value: 0 }, uFog: { value: new THREE.Color() }, uFogD: { value: 0.001 }, uGlowC: { value: new THREE.Color() }, uSunK: { value: 1 }, uSway: { value: 0 },
+  uBend: { value: 0 }, uLamp: { value: 0 }, uBlur: { value: 0 }, uS: { value: 0 }, uFog: { value: new THREE.Color() }, uFogD: { value: 0.001 }, uGlowC: { value: new THREE.Color() }, uSunK: { value: 1 }, uSway: { value: 0 },
   uArr: { value: null }, uNoise: { value: null },
 };
 /** 선로가 휜 만큼 먼 풍경을 옆으로 민다. 열차 옆 30m 안은 늘 곧다 */
@@ -15,12 +15,11 @@ const PROJECT = `vec4 mvPosition=vec4(transformed,1.);
  mvPosition=instanceMatrix*mvPosition;
 #endif
 mvPosition=modelMatrix*mvPosition;mvPosition.xyz=bend(mvPosition.xyz);mvPosition.y=mix(mvPosition.y,min(mvPosition.y,-6.),smoothstep(900.,1540.,abs(mvPosition.z)));vPos=mvPosition.xyz;mvPosition=viewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`;
-/** three 기본 재질에 휨·그림자 보정을 끼운다. v/f: [찾을 말, 바꿀 말] */
+/** three 기본 재질에 휨을 끼운다. v/f: [찾을 말, 바꿀 말] */
 export function patch(mat, name, { vHead = '', v = [], fHead = '', f = [], uniforms = {} } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, E, { uTime: U.uTime, uSunDir: U.uSunDir, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo }, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPos;uniform float uDrift,uTime;${BEND}${vHead}`).replace('#include <project_vertex>', PROJECT)
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.z-=uDrift;\n#endif');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPos;uniform float uTime;${BEND}${vHead}`).replace('#include <project_vertex>', PROJECT);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPos;uniform float uTime,uLamp,uBlur,uSunK;uniform vec3 uSunDir,uSkyHi,uSkyLo,uGlowC,uFog;${fHead}`);
     for (const [a, b] of v) s.vertexShader = s.vertexShader.replace(a, b); for (const [a, b] of f) s.fragmentShader = s.fragmentShader.replace(a, b);
   };
