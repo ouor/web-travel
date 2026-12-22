@@ -10,7 +10,7 @@ export const m = {
   iron: mat(K.iron, 0x24262a, 0.45, 0.35), ironR: mat(K.iron, 0x2f2a27, 0.6, 0.55), ironG: mat(K.plain, 0x1f3329, 0.42, 0.5), ironB: mat(K.plain, 0x1c2434, 0.42, 0.4), ironM: mat(K.plain, 0x5a1f18, 0.42, 0.4), steel: mat(K.iron, 0x777a7c, 0.28, 0), brass: mat(K.iron, 0xa87a35, 0.26, 0), copper: mat(K.iron, 0x8a4a2c, 0.35, 0), black: mat(K.plain, 0x0b0b0c, 0.9),
   wood: mat(K.wood, 0x6b4d33, 0.8), woodD: mat(K.wood, 0x3a2a1e, 0.82), woodP: mat(K.wood, 0x9a7a52, 0.8), plank: mat(K.plank, 0x64513d, 0.85), plankD: mat(K.plank, 0x3b2f26, 0.85), floor: mat(K.plank, 0x8a6b48, 0.55, 0.2), door: mat(K.plank, 0x24382f, 0.5, 0.13),
   white: mat(K.plaster, 0xc9c1ae, 0.5, 0.5), whiteIn: mat(K.plaster, 0xcfc8b8, 0.12, 0.2), cream: mat(K.plaster, 0xa9987a, 0.8, 0.6), coal: mat(K.rubble, 0x17171a, 0.62), cinder: mat(K.rubble, 0x39332d, 0.95), earth: mat(K.rubble, 0x3c3226, 1), sand: mat(K.rubble, 0x2e2822, 1),
-  cotton: mat(K.cloth, 0xddd5c4, 0.25, 0.6), hess: mat(K.cloth, 0x8f7650, 0.5), linen: mat(K.cloth, 0xc9c4b6, 0.2, 1), belt: mat(K.belt, 0x5b3c22, 0, 3.2, 1.7), warp: mat(K.warp, 0xe2dccb, 0, 150), rope: mat(K.cloth, 0x8a734c, 0.4),
+  cotton: mat(K.cloth, 0xddd5c4, 0.25, 0.6), hess: mat(K.cloth, 0x8f7650, 0.5), linen: mat(K.cloth, 0xc9c4b6, 0.2, 1), belt: mat(K.belt, 0x5b3c22, 0, 3.2, 1.7), warp: mat(K.warp, 0xe2dccb, 0, 150), rope: mat(K.rope, 0x9a8058, 0.026), tarred: mat(K.rope, 0x4a3b28, 0.026),
 };
 export const paint = (c, r = 0.5, wear = 0.35) => mat(K.plain, c, r, wear);
 export const cloth = (c, thin = 0) => mat(K.cloth, c, 0.3, thin);

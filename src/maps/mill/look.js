@@ -95,6 +95,8 @@ else if(k<14.5){float v=q.y-uTime*vK.z;c*=.75+.4*n2(vec2(q.x*20.,v*1.7));c=mix(c
 else if(k<16.5){ // 먼 건물: 창을 그려 넣은 벽
  vec2 z=vec2(vK.y,vK.z),b=q/z,f=fract(b),id=floor(b),fw=w/z;float g=cx(f.x,.28,.72,fw.x)*cx(f.y,.24,.8,fw.y),l=step(h12(id+vK.w*71.),.62);c=brickCol(q,w,c,vK.w);c=soot(c,q,vK.w,.9);if(abs(gN.y)<.5&&q.y>0.){vec2 e=(f-vec2(.28,.24))/vec2(.44,.56)*vec2(3.,4.),ew=fw/vec2(.44,.56)*vec2(3.,4.),ef=fract(e);float br=mix(cx(ef.x,.07,.93,ew.x)*cx(ef.y,.05,.95,ew.y),.78,smoothstep(.35,1.,max(ew.x,ew.y))),sl=cx(f.x,.24,.76,fw.x)*max(cx(f.y,.19,.24,fw.y),cx(f.y,.8,.87,fw.y));c=mix(c,vec3(.3,.26,.2)*(.8+.3*n2(q*3.)),sl);c=mix(c,mix(vec3(.02),vec3(.035,.032,.028),1.-br),g);add+=g*br*l*vec3(1.,.62,.27)*(.35+.5*h12(id+5.))*(.55+.45*n2(q*2.6+id))*.95*uLamp;}rgh=.9;}
 else if(k<17.5){float n=n3(vWP*5.)*.6+n3(vWP*23.)*.4;c*=.75+.5*n;c=mix(c,vec3(.16,.055,.022)*(.6+.8*n),smoothstep(.5,.75,n3(vWP*1.9+vK.w*9.)+.2*n)*vK.z);rgh=vK.y+.2*n;mtl=.35;c*=1.6;}
+else if(k>18.5){ // 세 가닥을 비틀어 꼰 밧줄. p 는 굵기
+ float s=q.x*3.-q.y/(vK.y*7.),t=fract(s),lod=smoothstep(.3,.9,max(w.x*3.,w.y/(vK.y*7.))),gr=mix(1.,.28,lod)*smoothstep(0.,.32,min(t,1.-t));c*=mix(.34+.8*gr,.86,lod)*(.78+.4*n2(vec2(s*9.,q.y*30.)))*(.75+.45*n2(vWP.xz*4.+vWP.y*7.));bump+=vec3(0.,1.,0.)*(t-.5)*-.7*(1.-lod);rgh=.95;}
 else{float t=smoothstep(.4,1.2,w.x*vK.z);c*=mix(.74+.3*cx(fract(q.x*vK.z),.2,.8,w.x*vK.z),.95,t);rgh=.8;}
 diffuseColor.rgb=c;`;
 const GROUND = /* glsl */`

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { fbm, lerp, ss } from '../../lib/util.js';
-import { K, M, mat, tint, V3, wall } from './geo.js';
+import { Hand, K, M, mat, seed, tint, tube, V3, wall } from './geo.js';
 import { BOBBIN, BRIDGE, BROW, deck, half, LANE, land, LOCK, MARKET, RISE, WH, WL, YARD } from './layout.js';
 import { chimney, door, gable, gasLamp, sides } from './arch.js';
 import { cloth, m, paint, pane } from './site.js';
@@ -104,7 +104,29 @@ export function boat(s, x, z, { ry = 0, load = 'coal', y = WL, name = 'boat', L 
   s.many('fend', (g) => g.lathe(m.rope, 0, 0, 0, [[0.03, 0], [0.09, 0.05], [0.1, 0.3], [0.05, 0.36]], 8)); for (const X of [-L * 0.2, L * 0.15]) for (const q of [-1, 1]) G.lathe(m.rope, X, 0.05, q * (W + 0.1), [[0.02, 0], [0.09, 0.05], [0.1, 0.34], [0.03, 0.4]], 8);
 }
 /** 면화 뭉치. 삼베로 싸서 쇠띠로 죄었다 */
-export function bale(s, G, x, y, z, ry = 0, k = 1) { const w = 0.92 * k, h = 0.66 * k, d = 0.72 * k, t = tint(m.hess, s.r.range(0.8, 1.2)); G.box(t, x, y, z, w, h, d, ry); const c = Math.cos(ry), q = Math.sin(ry); for (const u of [-0.32, 0, 0.32]) G.box(m.ironR, x + u * w * c, y - 0.004, z - u * w * q, 0.035, h + 0.012, d + 0.014, ry); G.box(m.cotton, x + w * 0.5 * c, y + h * 0.3, z - w * 0.5 * q, 0.03, h * 0.35, d * 0.4, ry); }
+/** 솜 가마니. 눌러 담아 배가 부르고 쇠띠가 파고든다. 터진 솔기로 솜이 비어져 나오고, 자루에는 먹으로 찍은 표가 있다 */
+export function bale(s, G, x, y, z, ry = 0, k = 1) {
+  const r = s.r, w = 0.88 * k, h = 0.62 * k, d = 0.69 * k, t = seed(tint(m.hess, r.range(0.85, 1.25)), r()), C = Math.cos(ry), Q = Math.sin(ry), ST = [-0.36, -0.15, 0.15, 0.36], NU = 12, sd = r() * 90, o = [r.range(-0.012, 0.012), r.range(-0.012, 0.012)];
+  const pt = (u, v, n) => { // 단위 상자(-.5~.5)의 한 점을 부풀리고 띠 자리에서 조인다
+    const e = (q) => 1 - Math.abs(q * 2) ** 3.2, pin = ST.reduce((p, q) => p + Math.exp(-(((u - q) / 0.035) ** 2)), 0), lum = (Math.sin(u * 23 + v * 9 + sd) + Math.sin(v * 19 - n * 17 + sd * 1.7)) * 0.007, sq = 1 - 0.035 * pin, end = Math.max(0, Math.abs(u) - 0.44) * 0.9, X = u * w * (1 + 0.09 * e(v) * e(n)), Y = v * h * sq * (1 - end) * (1 + 0.1 * e(u) * e(n)) + o[0] * u + lum * (1 - Math.min(1, pin)) * e(u), Z = n * d * sq * (1 - end) * (1 + 0.13 * e(u) * e(v)) + lum * e(u);
+    return [x + X * C + Z * Q, y + h / 2 + Math.max(-h / 2, Y), z - X * Q + Z * C]; };
+  const U = [-0.5, -0.46, ...ST.flatMap((q) => [q - 0.05, q, q + 0.05]), 0, 0.46, 0.5].sort((a, b) => a - b), V = [-0.5, -0.36, -0.12, 0.12, 0.36, 0.5];
+  // 면마다 격자를 놓고 이웃 점으로 법선을 낸다
+  const face = (P, A, B, su, sv) => { const na = A.length, nb = B.length; G.room(na * nb, (na - 1) * (nb - 1) * 6); const b = G.n, q = 0.012; for (const j of B) for (const i of A) { const p = P(i, j), a = P(i - q, j), c = P(i + q, j), e = P(i, j - q), f = P(i, j + q), ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = f[0] - e[0], vy = f[1] - e[1], vz = f[2] - e[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; G.v(t, ...p, nx / l, ny / l, nz / l, i * su, j * sv, ST.some((q) => Math.abs(q - i) < 1e-6) && su === w ? 0.55 : 1); } for (let j = 0; j < nb - 1; j++) for (let i = 0; i < na - 1; i++) { const a = b + j * na + i; G.f3(a, a + 1, a + na + 1); G.f3(a, a + na + 1, a + na); } };
+  face((u, v) => pt(u, v, 0.5), U, V, w, h); face((u, v) => pt(-u, v, -0.5), U, V, w, h); face((u, n) => pt(u, 0.5, -n), U, V, w, d); face((n, v) => pt(0.5, v, -n), V, V, d, h); face((n, v) => pt(-0.5, v, n), V, V, d, h);
+  for (const q of ST) { const L = [...V.map((v) => [v, 0.5]), ...V.slice(1).map((n) => [0.5, -n]), ...V.slice(1).map((v) => [-v, -0.5])], e = 0.018, R = (u, [v, n]) => { const p = pt(u, v, n), c = [x + u * w * C, y + h / 2, z - u * w * Q], g = 1 + 0.009 / Math.max(0.1, Math.hypot(p[1] - c[1], p[0] - c[0], p[2] - c[2])); return p.map((a, i) => c[i] + (a - c[i]) * g); }; for (let i = 0; i < L.length - 1; i++) G.quad(m.ironR, R(q - e, L[i]), R(q + e, L[i]), R(q + e, L[i + 1]), R(q - e, L[i + 1])); }
+  // 솜 뭉치: 모서리 솔기와 옆구리의 터진 자리
+  for (let i = 0; i < 5; i++) { const side = i < 3, q = r() < 0.5 ? -1 : 1, v = r.range(-0.3, 0.3), a = r.range(-0.42, 0.42); for (let j = 0; j < 7; j++) { const f = (j - 3) * 0.022, p = side ? pt(q * 0.5, 0.47 + r() * 0.04, v + f) : pt(a + f, 0.47 + r() * 0.04, 0.5), e = r.range(0.01, 0.024) * k * (1.15 - Math.abs(j - 3) * 0.17); G.lathe(tint(m.cotton, r.range(0.45, 0.72)), p[0], p[1] - e * 0.8, p[2], [[0, 0], [e, e * 0.5], [e * 0.9, e], [0, e * 1.4]], 6, { ry: j, rz: r.range(-1, 1) }); } }
+  if (G instanceof Hand) { const id = r.pick(['bale1', 'bale2', 'bale3']), at = (q) => { const [, , Z] = [0, 0, d * 0.5 * 1.13 + 0.004], L = M(x + q * Z * Q, y + h * 0.52, z + q * Z * C, 0, ry + (q < 0 ? Math.PI : 0), r.range(-0.05, 0.05)); return G.e ? new THREE.Matrix4().fromArray(G.e).multiply(L) : L; }; for (const q of [-1, 1]) s.sign(id, 0.23 * k, 0.3 * k, at(q), { wear: 0.55, color: 0x2a2018 }); }
+}
+/** 둘둘 사려 둔 밧줄. 고리마다 크기와 자리가 조금씩 어긋나고 끝은 바닥에 늘어진다 */
+export function coil(s, x, z, { R = 0.4, c = m.rope, layers = 3, k = 1, y = land(x, z) } = {}) {
+  const r = s.r, q = c.p * k, P = [], G = s.raw(x, z), ph = r() * 6.28; let a = ph, tail = r.range(0.7, 1.2);
+  for (let i = 9; i > 0; i--) { const t = i / 9; P.push([x + Math.cos(a) * R - Math.sin(-a) * 0 + Math.sin(a) * -t * tail * -1 + Math.cos(a) * t * t * 0.35, y + q, z + Math.sin(a) * R + Math.cos(a) * -t * tail + Math.sin(a) * t * t * 0.35 + Math.sin(t * 7) * 0.05]); }
+  for (let j = 0; j < layers; j++) { const turns = 4 - Math.floor(j * 0.8), N = 26; for (let i = 0; i < turns * N; i++) { const T = i / N, lap = Math.floor(T), in_ = j % 2 ? turns - 1 - T : T, w = Math.sin(a * 2 + j * 2.1 + lap) * 0.016 + Math.sin(a + lap * 2.3 + j) * 0.022, ra = R - in_ * q * 2.06 - j * q * 0.5 + w; P.push([x + Math.cos(a) * ra, y + q + j * q * 1.72 + Math.abs(Math.sin(a * 1.5 + lap * 1.9 + j)) * 0.012, z + Math.sin(a) * ra * 0.96]); a += 6.2832 / N; } }
+  { const [X, Y, Z] = P[P.length - 1]; for (let i = 1; i < 9; i++) { a += 0.2; const ra = R * (1 - i * 0.03) - 0.1; P.push([lerp(X, x + Math.cos(a) * ra, i / 9), Y + q * 1.6 * Math.min(1, i / 3), lerp(Z, z + Math.sin(a) * ra, i / 9)]); } } // 마지막 고리는 위로 얹힌다
+  tube(G, c, P, q, 7); s.world.addCyl(x, z, R * 0.9, y + 0.16);
+}
 export function barrel(s, G, x, y, z, k = 1, c = 0x6b4a2c) { const p = [[0.24, 0], [0.29, 0.2], [0.305, 0.4], [0.29, 0.6], [0.24, 0.8]].map(([a, b]) => [a * k, b * k]); G.lathe({ ...m.wood, c: tint(paint(c), s.r.range(0.7, 1.15)).c, k: K.plank, q: 0.11 }, x, y, z, [...p, [0.22 * k, 0.8 * k], [0.22 * k, 0.76 * k], [0, 0.76 * k]], 14); for (const h of [0.06, 0.24, 0.52, 0.7]) G.lathe(m.ironR, x, y + h * k, z, [[(0.262 + 0.05 * Math.sin((h / 0.8) * 3.14)) * k, 0], [(0.262 + 0.05 * Math.sin(((h + 0.04) / 0.8) * 3.14)) * k, 0.045 * k]], 14); }
 export function crate(s, G, x, y, z, w = 0.7, h = 0.55, d = 0.55, ry = 0) { const c = tint(m.plank, s.r.range(0.8, 1.35)); G.box(c, x, y, z, w, h, d, ry); const C = Math.cos(ry), S = Math.sin(ry); for (const u of [-0.42, 0.42]) G.box(m.woodP, x + u * w * C, y - 0.005, z - u * w * S, 0.07, h + 0.02, d + 0.03, ry); }
 export function sack(s, G, x, y, z, ry = 0, c = 0x8a7650, lie = false) { const p = [[0, 0], [0.2, 0.02], [0.26, 0.14], [0.255, 0.42], [0.2, 0.6], [0.08, 0.68], [0.07, 0.72], [0.12, 0.8], [0, 0.78]]; G.lathe(tint(cloth(c), s.r.range(0.8, 1.15)), x, y + (lie ? 0.2 : 0), z, p, 9, lie ? { rz: Math.PI / 2, ry, rx: 0 } : { ry }); }

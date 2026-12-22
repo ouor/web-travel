@@ -3,7 +3,7 @@ import { lerp } from '../../lib/util.js';
 import { bar, Geo, K, M, mat, seed, tint, V3, wall, wheel } from './geo.js';
 import { FOUNDRY, land, MILL, STACK, TOWER, YARD } from './layout.js';
 import { chimney, door, gable, gasLamp, len, mill, sides, stack } from './arch.js';
-import { bale, barrel, barrow, bench, bollard, crate, sack } from './canal.js';
+import { bale, barrel, barrow, bench, bollard, coil, crate, sack } from './canal.js';
 import { ground, stool } from './loom.js';
 import { cloth, GAS, glow, m, paint, pane } from './site.js';
 import { shops, wagon } from './town.js';
@@ -76,7 +76,7 @@ export function wharf(s) {
   for (const [x, z] of [[-17.3, 16.2], [-16.6, 16.3], [-16.0, 16.0], [-16.9, 15.6], [-41, 14.8], [-41.7, 15.2], [-12.0, 10.8]]) { barrel(s, s.raw(x, z), x, 0, z, 1.08); s.world.addCyl(x, z, 0.32, 0.88); } for (const [x, z, w, a, h] of [[-14.6, 9.6, 1, 0.2, 0.62], [-14.4, 10.5, 0.8, -0.1, 0.48], [-40.6, 8.2, 0.9, 0.4, 0.62]]) { crate(s, s.raw(x, z), x, 0, z, w, h, 0.7, a); s.world.addBox(x, z, w / 2, 0.35, a, h + 0.01); } crate(s, s.raw(-14, 10), -14.5, 0.62, 9.7, 0.6, 0.45, 0.5, 0.5); for (let i = 0; i < 9; i++) sack(s, s.raw(-44, 15.8), -44 + (i % 3) * 0.5, Math.floor(i / 6) * 0.36, 15.6 + (Math.floor(i / 3) % 2) * 0.5, i * 1.7, 0x9a8458, i > 5); s.world.addBox(-43.5, 15.85, 0.8, 0.5, 0, 0.9);
   s.world.addSeat({ x: -14.4, y: 0.49, z: 10.6, yaw: 0 }); barrow(s, -20.6, 9.9, 1.9); wagon(s, -7.3, 13.2, 0.25, 'cotton'); bench(s, -47.4, 8.6, PI, 0); for (const x of [-46, -36, -24, -11, 13, 24, 36, -60, -74, -88]) bollard(s, x, 5.9); for (const x of [-70, -40, -20, 16, 34]) bollard(s, x, -5.9); for (const x of [-39.5, -10.5, -66, -90]) gasLamp(s, x, 12.6 - (x < -50 ? 3 : 0), 0); for (const x of [-68, -47, -27, 14, 31]) gasLamp(s, x, -6.4, 0); for (const x of [14, 27]) gasLamp(s, x, 6.4, 0); bench(s, -32.3, -8.9, 0, 0);
   // 남은 물웅덩이 곁 사슬과 밧줄
-  const g = s.raw(-19, 9); for (const [x, z, c] of [[-22.2, 7.0, m.rope], [-34, 6.9, m.rope], [18.5, -7.2, m.rope], [-10, 7.6, m.ironR]]) { for (let k = 0; k < 4; k++) g.lathe(c, x, k * 0.05, z, [[0.2 - (k % 2) * 0.02, 0], [0.34 - k * 0.02, 0], [0.34 - k * 0.02, 0.055], [0.2, 0.055], [0.2, 0]], 18); }
+for (const [x, z, o] of [[-22.2, 7.0, {}], [-34, 6.9, { layers: 4 }], [18.5, -7.2, { R: 0.34, c: m.tarred }], [-10, 7.6, { R: 0.44, c: m.tarred, k: 1.25 }]]) coil(s, x, z, o);
 }
 
 /** 북서쪽 석탄 부두. 손으로 미는 탄차 길과 물가의 깔때기 */

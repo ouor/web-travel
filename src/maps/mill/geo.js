@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { M, V3 } from '../../lib/util.js';
 
 /** 표면 종류. 재질 하나가 이 번호로 무늬를 고르므로 구역 하나가 그리기 한 번으로 끝난다 */
-export const K = { plain: 0, brick: 1, block: 2, stone: 3, sett: 4, flag: 5, slate: 6, plank: 7, wood: 8, plaster: 9, pane: 10, rubble: 11, cloth: 12, glow: 13, belt: 14, sign: 15, far: 16, iron: 17, warp: 18 };
+export const K = { plain: 0, brick: 1, block: 2, stone: 3, sett: 4, flag: 5, slate: 6, plank: 7, wood: 8, plaster: 9, pane: 10, rubble: 11, cloth: 12, glow: 13, belt: 14, sign: 15, far: 16, iron: 17, warp: 18, rope: 19 };
 const _c = new THREE.Color(), lin = new Map();
 const rgb = (hex) => { let a = lin.get(hex); if (!a) { _c.set(hex); lin.set(hex, (a = [_c.r, _c.g, _c.b])); } return a; };
 /** 표면 = 종류·색·값 셋(p 거칠기 등, q, s) */
@@ -81,6 +81,13 @@ export class Geo {
     const g = new THREE.BufferGeometry(); for (const k in this.a) g.setAttribute(k, new THREE.BufferAttribute(this.a[k].slice(0, this.n * (ATTR[k] ?? 4)), ATTR[k] ?? 4));
     const ix = this.i.subarray(0, this.ni); g.setIndex(new THREE.BufferAttribute(this.n > 65535 ? ix.slice() : new Uint16Array(ix), 1)); return g;
   }
+}
+
+/** 점들을 따라가는 관. uv 는 (둘레 0~1, 길이 m) */
+export function tube(G, m, P, r, seg = 6) {
+  const T = V3(), N = V3(), B = V3(), up = V3(0, 1, 0), n = P.length; G.room(n * (seg + 1), (n - 1) * seg * 6); let L = 0; const b = G.n;
+  for (let i = 0; i < n; i++) { const p = P[i], a = P[Math.max(0, i - 1)], c = P[Math.min(n - 1, i + 1)]; if (i) L += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]); T.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize(); N.crossVectors(T, up).normalize(); B.crossVectors(N, T); for (let k = 0; k <= seg; k++) { const t = (k / seg) * 6.2832, x = Math.cos(t), y = Math.sin(t), nx = N.x * x + B.x * y, ny = N.y * x + B.y * y, nz = N.z * x + B.z * y; G.v(m, p[0] + nx * r, p[1] + ny * r, p[2] + nz * r, nx, ny, nz, k / seg, L); } }
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < seg; k++) { const a = b + i * (seg + 1) + k, c = a + seg + 1; G.f3(a, a + 1, c); G.f3(a + 1, c + 1, c); } return G;
 }
 
 /** 같은 형상에 저마다 다른 자리에서 쌓는 손. 여럿이 한 구역에 번갈아 담아도 서로의 자리를 흐트러뜨리지 않는다 */
