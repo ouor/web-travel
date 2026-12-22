@@ -20,8 +20,10 @@ ${NOISE}${LAND}
 float cx(float a,float lo,float hi,float w){w=max(w*.7,1e-4);return smoothstep(lo-w,lo+w,a)*(1.-smoothstep(hi-w,hi+w,a));}
 vec3 haze(vec3 d){float s=max(dot(d,uSunDir),0.);return uFogC+uGlowC*(pow(s,5.)*.34+pow(s,28.)*.4)*(1.-uMoon*.8);}
 vec3 skyBase(vec3 r){float y=max(r.y,0.);vec3 c=mix(uSkyLo,uSkyHi,pow(smoothstep(0.,.8,y),.6));float s=max(dot(r,uSunDir),0.);c+=uGlowC*(pow(s,5.)*.3+pow(s,40.)*.5)*(1.-uMoon*.75);return mix(haze(r),c,smoothstep(.0,.26,r.y));}
+/** 짙은 안개가 낀 정도 */
+float thick(){return smoothstep(.0085,.0165,uFogD);}
 /** 안개. 위로 갈수록 옅다 */
-vec3 fogged(vec3 c,vec3 P){vec3 v=P-cameraPosition;float d=length(v),k=uFogD*mix(1.,.55,smoothstep(4.,60.,max(P.y,cameraPosition.y)))*d;return mix(haze(v/max(d,1e-3)),c,exp(-k*k));}
+vec3 fogged(vec3 c,vec3 P){vec3 v=P-cameraPosition;float d=length(v),k=uFogD*mix(1.,mix(.55,.86,thick()),smoothstep(4.,60.,max(P.y,cameraPosition.y)))*d;return mix(haze(v/max(d,1e-3)),c,exp(-k*k));}
 vec4 lm(vec2 p){return texture2D(uLM,(p-uMapR.xy)*uMapR.zw);}
 /** 실내면 1. gWin 은 벽(창)까지의 거리 */
 float gWin;
@@ -202,6 +204,7 @@ void main(){vec3 r=normalize(d);float s=max(dot(r,uSunDir),0.),az=atan(r.x,-r.z)
   float st=exp(-v*v)*smoothstep(.32,.62,fbm2(vec2(a*6.5+fi*3.,r.y*34.+fi*4.)));vec3 sc=mix(uSkyLo*.5+uFogC*.16,haze(r)*1.05,.3+.35*pow(s,2.));c=mix(c,sc,st*(.62-.09*fi));}
  // 안개 너머의 황야 능선
  for(int i=0;i<3;i++){float fi=float(i),h=.085-.022*fi+.05*(fbm2(vec2(az*(1.6+fi)+fi*9.,2.))-.5)*(1.4-fi*.2);float e=smoothstep(h+.0025,h-.0025,r.y);c=mix(c,mix(haze(r),haze(r)*vec3(.5,.52,.58),.42-.1*(2.-fi)),e*(1.-.15*fi));}
+ c=mix(c,haze(r)*(1.+.1*y)+(n-.5)*.05,thick()*(1.-.35*smoothstep(.25,.9,y))); // 짙은 안개는 능선도 구름도 지운다
  gl_FragColor=vec4(mix(haze(r),c,smoothstep(-.03,.05,r.y)),1.);}` })); m.frustumCulled = false; m.renderOrder = -9; world.scene.add(m);
 }
 

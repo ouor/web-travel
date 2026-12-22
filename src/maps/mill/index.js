@@ -1,7 +1,7 @@
 import { cat, crows } from '../../kit/animals.js';
 import { U } from '../../lib/materials.js';
 import { V3 } from '../../lib/util.js';
-import { buildSmoke } from './air.js';
+import { buildHalos, buildSmoke } from './air.js';
 import * as C from './canal.js';
 import { boilerHouse, engineHouse, engineNear } from './engine.js';
 import { eastEnd, outskirts } from './far.js';
@@ -24,7 +24,7 @@ export default {
   times: ['dusk', 'fog', 'night'],
   lighting: {
     dusk: { label: '등불 켜는 저녁', az: 246, el: 14, sun: 0xffb06a, si: 5.4, hs: 0xaeacba, hg: 0x7a6b5a, hi: 2.0, fog: 0xb0957a, fd: 0.0042, hi_: 0x5d6478, lo: 0xdcb58a, glow: 0xffa858, lamp: 0.72, star: 0, exp: 1.12, cloud: 0.62, toon: 0.4 },
-    fog: { base: 'day', icon: 'fog', label: '안개 낀 새벽', az: 118, el: 17, sun: 0xffe2bd, si: 2.1, hs: 0xb9c1c6, hg: 0x77705f, hi: 1.7, fog: 0xb3b1a8, fd: 0.0105, hi_: 0x8f9aa3, lo: 0xc9c4b6, glow: 0xffe0b0, lamp: 0.42, exp: 1.05, cloud: 0.85, toon: 0.46 },
+    fog: { base: 'day', icon: 'fog', label: '안개 낀 새벽', az: 118, el: 24, sun: 0xf1e6d6, si: 0.42, hs: 0xc6ccce, hg: 0x8d877a, hi: 2.35, fog: 0xb9bdbb, fd: 0.0175, hi_: 0xa9b0b3, lo: 0xbfc2bf, glow: 0x6e675a, lamp: 0.8, exp: 1.05, cloud: 0.95, toon: 0.4 },
     night: { label: '가스등 밤', az: 232, el: 34, sun: 0xa9bde0, si: 1.3, hs: 0x5c6c92, hg: 0x4a3f38, hi: 0.95, fog: 0x2b2a33, fd: 0.0058, hi_: 0x0d1322, lo: 0x3d3742, glow: 0x8a94b4, lamp: 1, star: 0.25, exp: 1.25, cloud: 0.55, toon: 0.56 },
   },
   weather: { snow: 0, wind: 0.5, breath: false },
@@ -40,7 +40,7 @@ export default {
     world.seed(11); mills(s); await step(0.3); world.seed(12); weaving(s); await step(0.36); const eng = engineHouse(s, mats), heap = boilerHouse(s); await step(0.42); world.seed(13); yard(s, heap); wharf(s); staithe(s, heap); foundry(s, heap); gasworks(s); await step(0.52);
     const jib = C.crane(s, -18, 7.2, Math.PI - 0.5), load = C.fallRope(s, mats, jib.tip, 2.2, Geo); C.boat(s, -29, 3.55, { load: 'coal', name: 'boat' }); C.boat(s, -7.5, -3.6, { load: 'empty', ry: Math.PI, name: 'boat2', c: 0x3b1a16, c2: 0x1b3a2c }); C.boat(s, 25, 3.55, { load: 'cotton', name: 'boat2', c: 0x1c2a40 }); C.boat(s, -70, -3.5, { load: 'coal', ry: Math.PI });
     world.seed(14); market(s); await step(0.6); hillside(s); await step(0.68); world.seed(15); viaduct(s); const loco = train(s, mats); await step(0.74); outskirts(s); eastEnd(s); await step(0.82);
-    s.light.bake(); await step(0.88); s.build(); buildSmoke(world, s.smokes); await step(0.94); buildMirror(world); const dust = dustLight(world); clockHands(world, mats);
+    s.light.bake(); await step(0.88); s.build(); buildSmoke(world, s.smokes); buildHalos(world, s.halos); await step(0.94); buildMirror(world); const dust = dustLight(world); clockHands(world, mats);
     cat(world, V3(-10.6, 0, -40.9), 2.6, 1.05); cat(world, V3(-13.7, land(-13.7, 63), 63), 1.2, 1); // 저울집 의자 곁, 빨래 골목
     crows(world, [V3(BRIDGE.x + BRIDGE.hw - 0.16, deck(-12) + 1.52, -12), V3(-40, 0, 7.4), V3(-16, land(-16, 38), 38), V3(-36, 0, -52)]);
 

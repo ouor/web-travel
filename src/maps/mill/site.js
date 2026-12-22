@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Geo, Hand, K, M, mat, V3 } from './geo.js';
-import { land } from './layout.js';
+import { land, roomAt } from './layout.js';
 import { LightMap } from './look.js';
 
 /** 이 도시의 표면 */
@@ -23,7 +23,7 @@ export const GAS = 0xffb866;
 const Z = 48;
 /** 구역마다 형상을 모으고, 충돌·그늘·등불을 함께 등록한다 */
 export class Site {
-  constructor(world, mats, book) { Object.assign(this, { world, mats, book, r: world.r }); this.zones = new Map(); this.light = new LightMap(world); this.smokes = []; this.inst = []; this.rooms = {}; }
+  constructor(world, mats, book) { Object.assign(this, { world, mats, book, r: world.r }); this.zones = new Map(); this.light = new LightMap(world); this.smokes = []; this.halos = []; this.inst = []; this.rooms = {}; }
   zone(x, z, grp) { const k = grp ?? `${Math.floor(x / Z)}|${Math.floor(z / Z)}`; if (!this.zones.has(k)) this.zones.set(k, { g: new Geo(), s: new Geo(), grp }); const q = this.zones.get(k); return { g: new Hand(q.g), s: new Hand(q.s) }; }
   /** (x,y,z) 에 ry 만큼 돌려 놓는 자리. y 를 비우면 땅 위. grp 를 주면 그 실내에 딸려 함께 켜고 끈다 */
   put(x, z, ry = 0, y = land(x, z), grp) { const g = this.zone(x, z, grp).g; return g.at(x || y || z || ry ? M(x, y, z, 0, ry) : null); }
@@ -40,7 +40,7 @@ export class Site {
   floor(x0, x1, z0, z1, f) { this.world.floors.push((x, z) => (x > x0 && x < x1 && z > z0 && z < z1 ? (typeof f === 'number' ? f : f(x, z)) : -1e9)); }
   seat(x, y, z, yaw) { return this.world.addSeat({ x, y, z, yaw }); }
   /** 등불. 바닥에 번진 빛은 빛 지도에, 가까운 것은 엔진의 조명에 맡긴다 */
-  lamp(x, y, z, { i = 0.5, r = 0.75, c = GAS, floor = 0.42, R = 5, real = true } = {}) { if (real) this.world.lights.push({ p: V3(x, y, z), i, r, c }); if (floor) this.light.glow(x, z, c, floor, R); }
+  lamp(x, y, z, { i = 0.5, r = 0.75, c = GAS, floor = 0.42, R = 5, real = true } = {}) { if (real) this.world.lights.push({ p: V3(x, y, z), i, r, c }); if (real && roomAt(x, z) < 0) this.halos.push([x, y, z, i]); if (floor) this.light.glow(x, z, c, floor, R); }
   many(name, make, o = {}) { let i = this.inst.find((q) => q.name === name); if (!i) { const g = new Geo(); make(g); this.inst.push((i = { name, geo: g.geometry(), list: [], ...o })); } return (mtx, c = null) => i.list.push([mtx, c]); }
   build() {
     const { scene } = this.world, { town, sign } = this.mats, mesh = (g, mt, cast, grp) => { const o = new THREE.Mesh(g, mt); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; if (!grp) o.layers.enable(1); (grp ? (this.rooms[grp] ??= this.group(grp)) : scene).add(o); return o; };

@@ -17,3 +17,11 @@ void main(){float d=dot(q,q);if(d>1.)discard;vec2 u=q*1.5+vS*37.;float n=n2(u+uT
  vec3 c=al*(uHemi*(.75+.5*q.y)+uSunCol*uSi*(.09+.2*max(sd+n-.5,0.)+.35*s*(1.-a)));gl_FragColor=vec4(fogged(c,P),a*${big ? '.72' : '.34'});}` })); o.frustumCulled = false; o.renderOrder = big ? 4 : 5; if (big) o.layers.enable(1); world.scene.add(o);
   }
 }
+
+/** 짙은 안개 속 가스등의 달무리. 안개가 없으면 정점에서 접어 그리지 않는다 */
+export function buildHalos(world, list) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = list.length; g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4));
+  const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: airUniforms(), vertexShader: `attribute vec4 aP;varying vec2 q;varying float vA;${AIR}
+void main(){q=position.xy;float k=thick()*uLamp;vec4 v=viewMatrix*vec4(aP.xyz,1.);float d=length(v.xyz),n=1.-min(1.2/max(d,1.3),.9);vA=k*(.35+aP.w)*exp(-d*uFogD*.95)*smoothstep(.8,3.,d);v.xy+=q*2.7*step(.01,k);v.xyz*=n;gl_Position=projectionMatrix*v;}`, fragmentShader: `varying vec2 q;varying float vA;
+void main(){float d=length(q);if(d>1.)discard;float f=exp(-d*3.6)*.42+exp(-d*d*4.)*.2;gl_FragColor=vec4(vec3(1.,.74,.42)*f*vA*smoothstep(1.,.6,d),1.);}` })); o.frustumCulled = false; o.renderOrder = 6; world.scene.add(o);
+}
