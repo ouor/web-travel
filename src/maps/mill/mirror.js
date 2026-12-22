@@ -29,8 +29,8 @@ export function buildMirror(world) {
     v.setFromMatrixPosition(camera.matrixWorld); if (world.indoors) return;
     // 가까운 길은 발밑 높이로, 물은 그 구간의 수면으로 찍는다. 높이 날면 물의 거울 하나로, 물에서 멀면 길의 거울 하나로 다 한다
     const g0 = land(v.x, v.z), high = v.y > g0 + 9, near = Math.abs(v.z) < 34, y0 = g0 - 0.02, y1 = v.x > LOCK.x1 && !high ? WH : WL, use = []; if (!high && v.y > y0 + 0.05) use.push([road, y0, near ? Math.min(y0, WL) : y0]); if ((high || near) && v.y > y1 + 0.05) use.push([water, y1, y1]); if (!use.length) return;
-    // 오래된 정도에 움직인 정도를 더해 급한 쪽 하나만 찍는다. 캐릭터는 메시가 많아, 보는 이와 캐릭터 사이에 물이 있을 때만 물의 거울에 담는다
-    let best = null, top = 0; for (const e of use) { const a = e[0], s = a.y !== e[1] ? 1e3 : ++a.age + a.p.distanceTo(v) * 5 + (1 - Math.abs(a.q.dot(camera.quaternion))) * 4e3; if (s > top) { top = s; best = e; } }
-    if (top >= 3 + use.length) shoot(gl, scene, camera, ...best); const has = (a) => use.some((e) => e[0] === a && a.y === e[1]), R = has(road), W = has(water); show(road, R || !W ? road : water); show(water, W || !R ? water : road);
+    // 비탈에서는 발밑 높이가 장마다 달라지니 조금 어긋난 것은 그대로 쓴다. 오래된 정도에 움직인 정도를 더해 급한 쪽 하나만 찍는다. 캐릭터는 메시가 많아, 보는 이와 캐릭터 사이에 물이 있을 때만 물의 거울에 담는다
+    let best = null, top = 0; for (const e of use) { const a = e[0], s = Math.abs(a.y - e[1]) > 0.35 ? 1e3 : ++a.age + Math.abs(a.y - e[1]) * 12 + a.p.distanceTo(v) * 5 + (1 - Math.abs(a.q.dot(camera.quaternion))) * 4e3; if (s > top) { top = s; best = e; } }
+    if (top >= 3 + use.length) shoot(gl, scene, camera, ...best); const has = (a) => use.some((e) => e[0] === a && Math.abs(a.y - e[1]) <= 0.35), R = has(road), W = has(water); show(road, R || !W ? road : water); show(water, W || !R ? water : road);
   };
 }
