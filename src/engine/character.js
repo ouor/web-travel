@@ -73,8 +73,9 @@ export class Character {
   /** 손 닿는 곳에 의자가 있으면 거기에, 없으면 간이의자를 꺼내 앉는다 */
   toggleSit() {
     if (this.sitting) { this.stand(); return; } if (this.flying || !this.grounded || this.sit > 0.05) return;
-    const p = this.pos, S = this.scale || 1; let best = null, near = REACH;
-    for (const s of this.world.seats) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (!s.off && d < near && s.y - p.y > -0.3 && s.y - p.y < 1.1) { near = d; best = s; } }
+    const p = this.pos, S = this.scale || 1; let best = null, near = 1e9; const fx0 = Math.sin(this.yaw), fz0 = Math.cos(this.yaw);
+    for (const s of this.world.seats) { const dx = s.x - p.x, dz = s.z - p.z, l = Math.hypot(dx, dz), d = l - 0.3 * ((dx * fx0 + dz * fz0) / (l + 0.2)); if (!s.off && l < REACH && d < near && // 비슷하게 가까우면 바라보는 쪽 의자
+      s.y - p.y > -0.3 && s.y - p.y < 1.1) { near = d; best = s; } }
     this.stool.visible = !best; if (!best) { const h = this.dim ? this.dim.ankle + this.dim.L2 * 0.95 - 0.07 * S : 0.35; best = { x: p.x, z: p.z, y: p.y + h, yaw: this.yaw }; this.stool.position.copy(p); this.stool.rotation.y = this.yaw; this.stool.h = h; }
     this.seat = best; this.sitting = true; this.speed = 0; this.from.set(p.x - best.x, p.y, p.z - best.z);
     const fx = best.x + Math.sin(best.yaw) * 0.42 * S, fz = best.z + Math.cos(best.yaw) * 0.42 * S; this.foot = clamp(best.y - this.ground(fx, fz, p.y), 0.05, 1.2); // 발밑에서 앉는 면까지
