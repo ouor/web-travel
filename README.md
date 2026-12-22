@@ -68,4 +68,4 @@ pnpm run deploy
 
 ## 라이선스
 
-코드는 [MIT](LICENSE) 예요. [three.js](https://threejs.org) 와 [three-vrm](https://github.com/pixiv/three-vrm)(MIT), [Lucide](https://lucide.dev) 아이콘(ISC), 고운바탕 글꼴(OFL-1.1)을 써요. VRM 캐릭터에는 각 파일의 이용 조건이 따로 적용돼요.
+코드는 [MIT](LICENSE) 예요. [three.js](https://threejs.org) 와 [three-vrm](https://github.com/pixiv/three-vrm)(MIT), [Lucide](https://lucide.dev) 아이콘(ISC), 고운바탕 글꼴(OFL-1.1)을 써요. VRM 캐릭터에는 각 파일의 이용 조건이 따로 적용돼요. 기본 캐릭터는 VRoid 의 샘플 모델 AvatarSample_A 예요([파일](https://github.com/madjin/vrm-samples), [이용 조건](https://vroid.pixiv.help/hc/en-us/articles/4402394424089)).

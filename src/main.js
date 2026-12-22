@@ -30,7 +30,7 @@ const sizeOf = (c) => +memory.get(`size:${c.id}`) || 1;
 // ── 캐릭터: 걷는 동안 받고, 다 받으면 바꾼다
 async function pickCharacter(c) {
   wanted = c; dock.render();
-  try { const done = await game.loadCharacter(c, (k) => { if (wanted === c && !opening) progress(k); }); if (done) { who = c; game.player.setSize(sizeOf(c)); memory.set('character', c.id); if (entered) game.player.doWave(); } }
+  try { const done = await game.loadCharacter(c, (k) => { if (wanted === c && !opening) progress(k); }); if (done) { who = c; game.player.setSize(sizeOf(c)); if (entered) game.player.doWave(); } }
   catch (e) { console.error(e); if (wanted === c) fail(`${c.name}: 불러오지 못했어요.`); if (c.id.startsWith('drop:')) CHARACTERS.splice(CHARACTERS.indexOf(c), 1); }
   if (wanted === c) { wanted = null; if (!opening) progress(1); } dock.render();
 }
@@ -38,7 +38,7 @@ function addFile(f) { if (/\.vrm$/i.test(f.name)) pickCharacter(fromFile(f)); el
 
 // ── 메뉴
 const dock = new Dock($('#dock'), {
-  maps: MAPS, characters: CHARACTERS, pickMap, pickCharacter, addFile, close: () => closeDock(),
+  maps: MAPS, characters: CHARACTERS, pickMap, pickCharacter: (c) => { memory.set('who', c.id); return pickCharacter(c); }, addFile, close: () => closeDock(),
   state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity, size: game.player.size, first: game.view.first, people: game.people, hasPeople: game.hasPeople }),
   pickTime: (t) => game.setTime(t), act: (a) => { closeDock(); actions[a](); },
   sound: (on, v) => { game.sound.set(on, v); memory.set('sound', JSON.stringify({ on, volume: v })); }, look: (v) => { game.input.sensitivity = v; memory.set('look', v); },
@@ -71,7 +71,7 @@ async function boot() {
   game = new Game($('#view'), { touch, onAction: (a, n) => actions[a](n), onPlace: (n) => { $('#say').textContent = n; } });
   try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1'); if (memory.get('first') === '1') game.view.toggle();
   if (import.meta.env.DEV) window.dbg = devTools(game);
-  const saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
+  const saved = memory.get('who'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
   const person = c && pickCharacter(c); await pickMap(first); await person; // 맵과 캐릭터를 함께 받는다
   body.dataset.ready = game.world ? 'yes' : 'no';
 }
