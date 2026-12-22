@@ -40,7 +40,7 @@ export default {
     F.patch(ground.material, 'land'); await step(0.16);
     const fw = (ctx.fw = new Fireworks(world)), river = (ctx.river = buildRiver(world, fw)), L = (ctx.L = new Lanterns(world, F, U.uTime));
     await step(0.2); const lots = []; let B = new Batch(); ctx.B = B; const fish = []; for (const [i, s] of STALLS.entries()) { const q = yatai(ctx, s); s.hot = ['takoyaki', 'yakisoba', 'okonomi', 'ika', 'corn'].includes(s.kind); lots.push(q); if (s.kind === 'kingyo') fish.push(q.q.o); if (i % 5 === 4 || i === STALLS.length - 1) { B.build(scene); ctx.B = B = new Batch(); await step(0.2 + i * 0.012); } } goldfish(world, F, fish, U.uTime); steam(world, ctx.steam, U.uTime, fw);
-    laneLights(ctx); const drum = yagura(ctx), seats = bank(ctx); await step(0.46);
+    laneLights(ctx); const drum = yagura(ctx), seats = bank(ctx); for (const q of seats) world.addSeat({ ...q, get off() { return world.folk.visible; } }); await step(0.46); // 사람을 켜면 돗자리에는 먼저 온 사람이 앉아 있다
     redBridge(ctx); seats.push(...boat(ctx, { x: 15, w: -33, rot: 0.12 }), ...boat(ctx, { x: -19, w: -40, rot: -0.08, len: 8 })); launchSite(ctx); await step(0.54);
     shrine(ctx); await step(0.62); railway(ctx); for (const h of HOUSES) minka(ctx, h); for (const h of [{ x: 96, z: 36, rot: -1.9, seed: 21 }, { x: 108, z: 14, rot: -1.2, seed: 22, thatch: true }, { x: -92, z: 34, rot: 1.4, seed: 23 }, { x: -58, z: -104, rot: 0.3, seed: 24, thatch: true }, { x: 98, z: -96, rot: -0.4, seed: 25 }]) minka(ctx, h, true); await step(0.72);
     P.powerLine(world, [[-79, 58.6, Math.PI], [-54, 59.6, Math.PI], [-29.5, 58.8, Math.PI], [-11.5, 53.2, -2.4]]); P.powerLine(world, [[14.5, 53, 2.6], [31, 51, Math.PI], [50.5, 46.5, 2.4]]);
