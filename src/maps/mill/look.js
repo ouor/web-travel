@@ -122,9 +122,9 @@ vec2 p=vWP.xz,q=vK.y>.5?p.yx:p,w=fwidth(q);float ds=distance(cameraPosition,vWP)
 float dirt=smoothstep(.35,.7,vK.z+.6*(fbm2(p*.8)-.5)+.25*(n2(p*3.1)-.5));vec4 s=settCol(q,w,c);vec3 ea=vec3(.05);
 float ru=0.,ct=smoothstep(2.,-14.,p.y),fine=1.-smoothstep(.02,.09,max(w.x,w.y));
 if(dirt>.02){ru=ruts(p);float co=smoothstep(.5,.72,fbm2(p*.16+21.)+.12*(n2(p*7.)-.5)),as=smoothstep(.52,.7,fbm2(p*.27+5.)),h=dirtH(p);vec2 E=vec2(.025,0.);
- vec3 e0=mix(vec3(.15,.12,.086),vec3(.14,.127,.112),ct)*(.6+.75*fbm2(p*1.6))*(.72+.5*mix(.5,n2(p*17.),fine));e0=mix(e0,vec3(.225,.205,.183)*(.7+.5*n2(p*11.)),as*(.25+.35*ct));e0=mix(e0,vec3(.02,.02,.022)*(.7+1.2*step(.8,n2(p*29.))*fine),co*(.25+.4*ct));e0*=.72+.62*mix(.4,h,fine);
+ vec3 e0=mix(vec3(.15,.12,.086),vec3(.14,.127,.112),ct)*(.6+.75*fbm2(p*1.6))*(.72+.5*mix(.5,n2(p*17.),fine));e0=mix(e0,vec3(.225,.205,.183)*(.7+.5*n2(p*11.)),as*(.25+.35*ct));e0=mix(e0,vec3(.02,.02,.022)*(.7+1.2*step(.8,n2(p*29.))*fine),co*(.25+.4*ct));e0*=.82+.4*mix(.4,h,fine);
  float gr=smoothstep(.52,.72,fbm2(p*.23+3.)+.1*(n2(p*8.)-.5))*(1.-ru);ea=mix(e0,vec3(.062,.074,.026)*(.45+.95*mix(.5,n2(p*vec2(19.,27.)),fine)),gr*mix(.85,.4,ct));ea*=1.-.45*ru;
- bump+=vec3(h-dirtH(p+E.xy),0.,h-dirtH(p+E.yx))*7.*dirt*fine*vec3(1.);}
+ bump+=vec3(h-dirtH(p+E.xy),0.,h-dirtH(p+E.yx))*2.6*dirt*fine*vec3(1.);}
 float pud=smoothstep(.565,.62,low+.05*(n2(p*2.1)-.5)-(.09-.13*ru)*dirt)*uWet*step(.9,gN.y),mud=smoothstep(.48,.74,mac+.14*n2(p*3.));bump*=1.-.97*smoothstep(0.,.5,pud);
 c=mix(s.rgb*(.8+.35*mac),ea,mud*.3);c=mix(c,ea,dirt);bump+=(vec3(1.,0.,0.)*(vK.y>.5?gSett.y:gSett.x)+vec3(0.,0.,1.)*(vK.y>.5?gSett.x:gSett.y))*.62*(1.-dirt)*(1.-pud*.94);
 float wt=uWet*(.55+.45*smoothstep(.3,.6,low));c*=1.-wt*.3;c=mix(c,c*.5+vec3(.006,.005,.004),pud);diffuseColor.rgb=c;
