@@ -29,24 +29,29 @@ vec4 lightAt(vec3 P,vec3 N){
 `;
 const FRAG = /* glsl */`
 varying vec3 vWP,vN,vC;varying vec2 vUv2;flat varying vec4 vM;
-uniform sampler2D tArt,tLed,tRefl;uniform mat4 uReflM;uniform float uPlane,uReflOn,uLed;
+uniform sampler2D tArt,tLed,tRefl;uniform mat4 uReflM;uniform float uPlane,uReflOn,uReflPx,uLed;
 ${NOISE}${LIGHT}
 float seam(vec2 u,vec2 s,float w){vec2 g=abs(fract(u/s-.5)-.5)*s,f=fwidth(u)*.75+1e-5;vec2 l=1.-smoothstep(vec2(w)-f,vec2(w)+f,g);l*=min(vec2(1.),w*2./f);return max(l.x,l.y);}
+/** 거울 화면을 '반사된 시선이 닿는 자리' t 미터 앞으로 찾아 읽는다. 흔들림(q)과 번짐(rough)은 바닥의 기울기라서, 멀거나 가깝거나 비친 것이 제자리에 붙어 있다 */
+vec3 mirrorAt(vec3 P,vec3 V,vec2 q,float rough,float t){
+ vec3 h=normalize(vec3(V.x,0.,V.z)+1e-5),s=vec3(0.);float k=0.,lod=log2(max(1.,rough*.6*uReflPx));
+ for(int i=0;i<7;i++){float a=(float(i)-3.)/3.,w=exp(-a*a*2.);vec3 R=reflect(-V,normalize(vec3(q.x,1.,q.y)+h*a*rough));R.y=max(abs(R.y),.004);vec4 r=uReflM*vec4(P+R*t,1.);s+=min(textureLod(tRefl,r.xy/r.w,lod).rgb,vec3(5.))*w;k+=w;}
+ return s/k;}
 vec4 lerpArt(vec2 u){return texture2D(tArt,u);}
 void main(){
  vec3 alb=vC,N=normalize(vN),V=normalize(cameraPosition-vWP);float gloss=vM.z,emi=vM.y;int id=int(vM.x+.5),mode=int(vM.w+.5);vec2 u=vUv2;float mirror=0.,ao=1.;vec3 glow=vec3(0.);vec2 warp=vec2(0.);
  float dist=length(cameraPosition-vWP);
- if(id==${S.floor}){vec2 c=floor(u/.6);float h=h12(c);float sp=n2(u*90.)*.5+n2(u*31.)*.5;alb*=.94+.09*h;alb*=.93+.14*mix(sp,.5,smoothstep(5.,18.,dist));alb*=1.-.34*seam(u,vec2(.6),.004);float wear=fbm2(u*.35);alb*=.93+.12*wear;mirror=.55+.45*wear;gloss=.95;warp=(vec2(h12(c+7.),h)-.5)*.014+(vec2(n2(u*7.),n2(u*7.+9.))-.5)*.006;}
+ if(id==${S.floor}){vec2 c=floor(u/.6);float h=h12(c);float sp=n2(u*90.)*.5+n2(u*31.)*.5;alb*=.94+.09*h;alb*=.93+.14*mix(sp,.5,smoothstep(5.,18.,dist));alb*=1.-.34*seam(u,vec2(.6),.004);float wear=fbm2(u*.35);alb*=.93+.12*wear;mirror=(.55+.45*wear)*(1.-.8*seam(u,vec2(.6),.004));gloss=.95;warp=(vec2(h12(c+7.),h)-.5)*.006+(vec2(n2(u*7.),n2(u*7.+9.))-.5)*.004;}
  else if(id==${S.granite}){float sp=n2(u*70.);alb*=.82+.36*mix(sp,.5,smoothstep(4.,16.,dist));alb*=1.-.3*seam(u,vec2(.9,.6),.004);mirror=.7;gloss=1.;}
  else if(id==${S.tile}){vec2 s=vec2(.2,.1);vec2 q=vec2(u.x+floor(u.y/s.y)*.1,u.y),c=floor(q/s);float h=h12(c);alb*=.93+.1*h;alb*=1.-.28*seam(q,s,.0032);N=normalize(N+(vec3(h12(c+3.),h12(c+5.),h12(c+9.))-.5)*.05*(1.-smoothstep(3.,9.,dist)));gloss=mix(.75,.4,smoothstep(4.,14.,dist));}
  else if(id==${S.mosaic}){vec2 s=vec2(.05);vec2 c=floor(u/s);float h=h12(c);alb*=mix(.72+.5*h,1.,smoothstep(4.,14.,dist));alb*=1.-.3*seam(u,s,.0025);gloss=.6;}
  else if(id==${S.ceil}){alb*=.96+.05*h12(floor(u/vec2(1.2,.6)));alb*=1.-.35*seam(u,vec2(1.2,.6),.005);}
  else if(id==${S.louver}){float k=abs(fract(u.y/.15-.5)-.5)*.15,f=fwidth(u.y)+1e-4;alb*=1.-.72*(1.-smoothstep(.018-f,.018+f,k))*min(1.,.04/f);}
  else if(id==${S.steel}){float b=n2(vec2(u.x*3.,u.y*260.))*.6+n2(vec2(u.x*1.1,u.y*70.))*.4;alb*=.9+.18*mix(b,.5,smoothstep(2.,9.,dist));gloss=max(gloss,.8);}
- else if(id==${S.pave}||id==${S.asphalt}){float pud=smoothstep(.42,.64,fbm2(vWP.xz*.23+4.));if(id==${S.pave}){vec2 c=floor(u/.3);alb*=.84+.28*h12(c);alb*=1.-.4*seam(u,vec2(.3),.004);}else alb*=.75+.5*mix(n2(u*46.),.5,smoothstep(6.,20.,dist));alb*=mix(1.,.55,pud);mirror=.3+.95*pud;gloss=mix(.5,1.,pud);warp=(vec2(n2(u*9.),n2(u*9.+4.))-.5)*.02*(1.-pud*.7);}
+ else if(id==${S.pave}||id==${S.asphalt}){float pud=smoothstep(.5,.57,fbm2(vWP.xz*.23+4.)+.06*(n2(vWP.xz*1.9)-.5))*step(.5,N.y);if(id==${S.pave}){vec2 c=floor(u/.3);alb*=.84+.28*h12(c);alb*=1.-.4*seam(u,vec2(.3),.004);}else alb*=.75+.5*mix(n2(u*46.),.5,smoothstep(6.,20.,dist));alb*=mix(1.,.55,pud);/* 고인 물만 비친다. 블록과 아스팔트는 젖어 어두울 뿐이다 */ mirror=pud;gloss=pud;warp=(vec2(n2(u*9.),n2(u*9.+4.))-.5)*.008*smoothstep(30.,6.,dist);}
  else if(id==${S.conc}||id==${S.ballast}){float n=fbm2(u*1.3)*.6+n2(u*23.)*.4;alb*=id==${S.ballast}?.45+1.1*mix(n2(u*17.),.5,smoothstep(10.,30.,dist)):.78+.42*n;}
- else if(id==${S.dots}){vec2 q=fract(u/.05)-.5;float d=length(q),f=fwidth(u.x)/.05;float k=smoothstep(.34+f,.34-f,d)*min(1.,.5/f);alb*=mix(.86,1.12,k);alb*=1.-.4*seam(u,vec2(.3),.004);N=normalize(N+vec3(q.x,0.,q.y)*k*step(.18,d)*1.2);gloss=.3;}
- else if(id==${S.bars}){float q=abs(fract(u.x/.075)-.5),v=abs(fract(u.y/.3)-.5),f=fwidth(u.x)/.075+1e-4;float k=smoothstep(.24+f,.24-f,q)*step(v,.44)*min(1.,.5/f);alb*=mix(.86,1.12,k);alb*=1.-.4*seam(u,vec2(.3),.004);gloss=.3;}
+ else if(id==${S.dots}){vec2 q=fract(u/.05)-.5;float d=length(q),f=fwidth(u.x)/.05;float k=smoothstep(.34+f,.34-f,d)*min(1.,.5/f);alb*=mix(.86,1.12,k);alb*=1.-.4*seam(u,vec2(.3),.004);N=normalize(N+vec3(q.x,0.,q.y)*k*step(.18,d)*1.2);gloss=.04;}
+ else if(id==${S.bars}){float q=abs(fract(u.x/.075)-.5),v=abs(fract(u.y/.3)-.5),f=fwidth(u.x)/.075+1e-4;float k=smoothstep(.24+f,.24-f,q)*step(v,.44)*min(1.,.5/f);alb*=mix(.86,1.12,k);alb*=1.-.4*seam(u,vec2(.3),.004);gloss=.04;}
  else if(id==${S.groove}){float q=abs(fract(u.x/.018)-.5),f=fwidth(u.x)/.018;alb*=mix(1.-.6*smoothstep(.2,.35,q),.72,min(1.,f*1.4));gloss=.5;}
  else if(id==${S.wood}){float n=fbm2(vec2(u.x*1.2,u.y*22.));alb*=.72+.55*n;alb*=1.-.4*seam(u,vec2(9.,.18),.002);gloss=.35;}
  else if(id==${S.shutter}){float k=fract(u.y/.1);alb*=.72+.4*smoothstep(0.,.5,k)*smoothstep(1.,.75,k);gloss=.5;}
@@ -77,9 +82,10 @@ void main(){
 
  // ── 광택: 바닥은 거울 카메라로 찍은 그림을, 나머지는 천장 등 지도를 비춘다
  float F=.045+.955*pow(1.-clamp(dot(N,V),0.,1.),5.);
- if(mirror>0.&&N.y>.5&&uReflOn>.5&&abs(vWP.y-uPlane)<.06){vec4 r=uReflM*vec4(vWP,1.);vec2 q=r.xy/r.w+warp;vec3 c=vec3(0.);float lod=id==${S.pave}||id==${S.asphalt}?2.4-mirror*1.2:2.0;float st=.012+.02*smoothstep(1.,12.,dist);
-  c+=textureLod(tRefl,q,lod).rgb*.34;c+=textureLod(tRefl,q+vec2(0.,st),lod).rgb*.22;c+=textureLod(tRefl,q-vec2(0.,st),lod).rgb*.22;c+=textureLod(tRefl,q+vec2(0.,st*2.2),lod+.8).rgb*.11;c+=textureLod(tRefl,q-vec2(0.,st*2.2),lod+.8).rgb*.11;
-  float a=clamp((F*1.05+.055)*mirror*gloss,0.,.85);col=col*(1.-a*.7)+min(c,vec3(1.9))*a;}
+ bool street=id==${S.pave}||id==${S.asphalt};
+ if(mirror>0.&&N.y>.5&&uReflOn>.5&&abs(vWP.y-uPlane)<.2){float t=street?26.:min(((gFloor>-9.?${f(Y.hallTop)}:${f(Y.platTop)})-vWP.y)/max(abs(V.y),.02),16.);
+  vec3 c=mirrorAt(vWP,V,warp,street?.006:.022,t);
+  float a=clamp((F*1.05+(street?.0:.055))*mirror*gloss,0.,.85);col=col*(1.-a*.7)+min(c,vec3(1.9))*a;}
  else if(gloss>.01&&mode!=1){vec3 r=reflect(-V,N);if(r.y>.03){float ce=gFloor>-1.?9.:(gFloor>-9.?${f(Y.hallTop)}:${f(Y.platTop)});ce=max(ce,vWP.y+.2);vec3 H=vWP+r*min((ce-vWP.y)/r.y,14.);vec4 e=lightAt(vec3(H.x,vWP.y,H.z),vec3(0.));col+=e.rgb*e.rgb*F*gloss*.9;}else col+=E*F*gloss*.35*(mirror>0.?2.:1.);}
  else if(gloss>.01)col+=vec3(.7)*F*gloss*.5;
  gl_FragColor=vec4(col,1.);}
@@ -133,7 +139,7 @@ const _c = new THREE.Color();
 /** 재질 묶음과 매 프레임 바뀌는 값 */
 export function makeLook(world, art) {
   const u = {
-    tLight: { value: null }, tSpill: { value: null }, tArt: { value: art.tex }, tLed: { value: art.led }, tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPlane: { value: Y.hall }, uReflOn: { value: 0 }, uLed: { value: 1 },
+    tLight: { value: null }, tSpill: { value: null }, tArt: { value: art.tex }, tLed: { value: art.led }, tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPlane: { value: Y.hall }, uReflOn: { value: 0 }, uReflPx: { value: 540 }, uLed: { value: 1 },
     uTime: U.uTime, uA: { value: 1 }, uB: { value: 1 }, uS: { value: 1 }, uColA: { value: new THREE.Color(1, 0.985, 0.93) }, uColB: { value: new THREE.Color(0.95, 1, 0.94) }, uP: { value: V3(0, -99, 0) }, uNear: { value: 1 }, uHead: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
   const mat = (o) => { const m = new THREE.ShaderMaterial({ uniforms: u, vertexColors: true, vertexShader: VERT, fragmentShader: FRAG, ...o }); m.uniforms = { ...u, ...(o?.uniforms ?? {}) }; m.userData.noCast = true; return world.own(m); };
@@ -217,6 +223,7 @@ export function addMirror(world, look) {
     renderer.getDrawingBufferSize(size); const w = Math.max(4, Math.round(size.x * 0.5)), hh = Math.max(4, Math.round(size.y * 0.5)); if (rt.width !== w || rt.height !== hh) rt.setSize(w, hh);
     camera.getWorldDirection(dir); up.set(0, 1, 0).transformDirection(camera.matrixWorld); cam.position.set(pos.x, 2 * h - pos.y, pos.z); cam.up.set(up.x, -up.y, up.z); cam.lookAt(pos.x + dir.x, 2 * h - pos.y - dir.y, pos.z + dir.z); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.projectionMatrix.copy(camera.projectionMatrix); cam.near = camera.near; cam.far = camera.far;
     u.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    u.uReflPx.value = (hh / 2) * cam.projectionMatrix.elements[5];
     // 바닥면 아래(아래층)가 찍히지 않도록 가까운 절단면을 바닥에 맞춘다
     plane.setComponents(0, 1, 0, -(h + 0.01)).applyMatrix4(cam.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant); const P = cam.projectionMatrix, e = P.elements;
     q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w; cam.projectionMatrixInverse.copy(P).invert();
