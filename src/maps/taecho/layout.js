@@ -69,7 +69,7 @@ const boxes = TERRACES.map((t, k) => { const b = BASINS.filter((q) => q.k === k)
 export function terraceK(x, z) { let k = 0; TERRACES.forEach((t, i) => { const b = boxes[i]; if (x < b[0] - 4 || x > b[1] + 4 || z < b[2] - 4 || z > b[3] + 4) return; const dx = x - t.x, dz = z - t.z, u = dx * t.dx + dz * t.dz, v = dz * t.dx - dx * t.dz; k = Math.max(k, (1 - ss(t.w * 0.75, t.w * 1.25, Math.abs(v))) * ss(-4.5, -1, u) * (1 - ss(t.n * t.run + 1, t.n * t.run + 5, u))); }); return k; }
 
 // ── 김과 유황이 나오는 구멍 [x, z, 세기, 유황 번짐 반경]
-export const VENTS = [[-14.4, -9.6, 1, 4.2], [7.4, 13.4, 0.9, 3.8], [19.6, -13.2, 0.8, 4], [-13, -58.6, 0.9, 3], [12, -49.6, 0.55, 2.6], [27, -45, 0.8, 4], [-24, -34, 1, 4.6], [23.6, -80.6, 0.8, 3.4], [-19, -104, 0.7, 3.6], [-31, 2, 0.8, 4.5], [31, -100, 0.7, 3.4], [-30, -72, 0.7, 4], [14.5, 4.5, 0.4, 2.4]];
+export const VENTS = [[-14.4, -9.6, 1, 4.2], [9.2, 12.8, 0.9, 3.4], [19.6, -13.2, 0.8, 4], [-13, -58.6, 0.9, 3], [12, -49.6, 0.55, 2.6], [27, -45, 0.8, 4], [-24, -34, 1, 4.6], [23.6, -80.6, 0.8, 3.4], [-19, -104, 0.7, 3.6], [-31, 2, 0.8, 4.5], [31, -100, 0.7, 3.4], [-30, -72, 0.7, 4], [14.5, 4.5, 0.4, 2.4]];
 export const ventK = (x, z) => { let k = 0; for (const [a, b, , r] of VENTS) { const d = Math.hypot(x - a, z - b); if (d < r * 1.6) k = Math.max(k, 1 - ss(r * 0.25, r * 1.5, d)); } return k; };
 /** 가끔 솟구치는 간헐천의 낮은 흰 언덕 */
 export const GEYSER = { x: 13.6, z: -97.5, r: 3.4, h: 0.85 };
