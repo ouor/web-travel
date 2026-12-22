@@ -4,7 +4,7 @@ import { boulder } from './ground.js';
 import { Mesher, canvas, mixc, mul, patch } from './gfx.js';
 import { FRESH, GREEN } from './plants.js';
 import { Kit, STONE, WOOD, bench, lantern } from './village.js';
-import { ENDS, LOOK, RUINS, gy } from './layout.js';
+import { ENDS, LOOK, RUINS, SLABS, gy, slabAt } from './layout.js';
 
 const OLD = [0.50, 0.485, 0.47], DARKW = [0.25, 0.165, 0.12];
 /** 새긴 무늬 열 장. 어느 글자도 아닌, 별과 물결과 나뭇가지를 닮은 도형 */
@@ -31,7 +31,7 @@ export function buildRuins(world, uni, mats, anim) {
   // 가운데 바닥 돌
   { const R0 = 2.6; RG.lathe([[R0 + 0.5, -0.4], [R0 + 0.45, 0.07], [R0 + 0.38, 0.1], [R0, 0.1], [R0 - 0.02, 0.2], [R0 - 0.09, 0.23], [0.001, 0.235]], 72, M(X, Y, Z), (i, j) => mul(OLD, j > 3 ? 1.05 : 0.95 - 0.06 * (Math.floor(i / 4) % 2))); const F = new Mesher(); F.rings(48, 10, (i, j) => { const a = (i / 48) * 6.283, q = 2.3 * (1 - j / 10); return [X + Math.cos(a) * q, Y + 0.245, Z + Math.sin(a) * q]; }, { flip: true, uv: (i, j, p) => [(p[0] - X) / 4.7 + 0.5, (p[2] - Z) / 4.7 + 0.5], col: () => [0.9, 0, 0] }); F.mesh(world.scene, gm(tf, 1), { cast: false }); world.floors.push((x, z) => { const d = Math.hypot(x - X, z - Z); return d < R0 ? Y + 0.235 : d < R0 + 0.45 ? Y + 0.1 : -1e9; }); }
   // 깔린 돌: 고리를 따라 군데군데 빠져 있다
-  for (const [q, n] of [[4.0, 22], [4.75, 26], [5.5, 30]]) for (let i = 0; i < n; i++) { if (noise(i * 0.55 + q, q) < 0.36) continue; const a = ((i + 0.5) / n) * 6.283, px = X + Math.sin(a) * q, pz = Z + Math.cos(a) * q; RG.block(((6.283 * q) / n) * r.range(0.86, 0.95), 0.16, 0.66, M(px, gy(px, pz) - 0.02 + r.range(-0.015, 0.025), pz, r.range(-0.03, 0.03), a, r.range(-0.03, 0.03)), mul(OLD, r.range(0.86, 1.12)), 0.05); }
+  for (const [q, n] of SLABS) for (let i = 0; i < n; i++) { if (!slabAt(i, q)) continue; const a = ((i + 0.5) / n) * 6.283, px = X + Math.sin(a) * q, pz = Z + Math.cos(a) * q; RG.block(((6.283 * q) / n) * r.range(0.86, 0.95), 0.16, 0.66, M(px, gy(px, pz) - 0.02 + r.range(-0.015, 0.025), pz, r.range(-0.03, 0.03), a, r.range(-0.03, 0.03)), mul(OLD, r.range(0.86, 1.12)), 0.05); }
   // 무너진 기둥 회랑과 아치
   const col = (px, pz, h, cap) => { const y = gy(px, pz) - 0.1, H = M(px, y, pz, 0, r() * 6, 0); RG.block(1.05, 0.34, 1.05, M(px, y + 0.12, pz, 0, 0.5, 0), mul(OLD, 0.95), 0.06); RG.lathe([[0.46, 0.28], [0.5, 0.36], [0.44, 0.46], [0.38, 0.52]], 28, H, OLD); const o = RG.count; RG.rings(40, 10, (i, j) => { const a = (i / 40) * 6.283, v = j / 9, q = (0.37 - 0.05 * Math.min(1, v)) * (1 - 0.055 * Math.abs(Math.cos(a * 5)) ** 3); if (j === 10) return [0, h - (cap ? 0 : 0.12), 0]; return [Math.cos(a) * q, 0.5 + (h - 0.5) * Math.min(1, v) + (cap || v < 0.95 ? 0 : (noise(Math.cos(a) * 1.4 + px, Math.sin(a) * 1.4) - 0.5) * 0.85), Math.sin(a) * q]; }, { flip: true, col: (i, j) => mul(OLD, 0.93 + 0.1 * noise(i * 0.3, j)) }); RG.warp(o, H); if (cap) { RG.lathe([[0.32, h - 0.02], [0.4, h + 0.06], [0.52, h + 0.24], [0.5, h + 0.28]], 24, H, OLD); RG.block(1.1, 0.2, 1.1, M(px, y + h + 0.36, pz, 0, 0.5, 0), OLD, 0.05); } world.addCyl(px, pz, 0.48, y + h); return y + h + 0.46; };
   const arcP = (i) => { const a = 2.35 + i * 0.27; return [X + Math.sin(a) * 9.9, Z + Math.cos(a) * 9.9, a]; }, tops = [4.3, 4.3, 4.3, 2.1, 1.0, 4.3, 4.3].map((h, i) => { const [px, pz] = arcP(i); return col(px, pz, h, h > 4); });

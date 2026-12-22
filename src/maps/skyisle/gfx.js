@@ -117,7 +117,7 @@ float sunShade(vec3 p){float n=texture2D(uBrush,p.xz*.0029-uTime*vec2(.0021,.000
 // 땅과 풀이 함께 쓰는 색: 같은 함수를 써야 풀이 땅에서 자란 것처럼 이어진다
 vec3 meadow(vec2 p,out float field){float a=texture2D(uBrush,p*.011+.3).b,b=texture2D(uBrush,p*.037).b,c=texture2D(uBrush,p*.16).r;
  vec3 g=mix(vec3(.105,.275,.075),vec3(.265,.425,.075),smoothstep(.3,.72,a*.7+b*.3));g=mix(g,vec3(.44,.47,.12),smoothstep(.6,.86,b*.6+a*.4)*.55);g=mix(g,vec3(.075,.235,.115),smoothstep(.45,.2,a)*.6);
- field=smoothstep(.44,.62,texture2D(uBrush,p*.0172+.61).b*.72+texture2D(uBrush,p*.051+.2).b*.28);field=max(field,smoothstep(17.,5.,distance(p,vec2(-29.,64.)))*smoothstep(.3,.55,b));return g*(.86+.28*c);}`;
+ field=smoothstep(.44,.62,texture2D(uBrush,p*.0172+.61).b*.72+texture2D(uBrush,p*.051+.2).b*.28);field=max(field,max(smoothstep(11.,3.,distance(p,vec2(-23.,59.))),max(smoothstep(10.,3.,distance(p,vec2(-8.,63.))),max(smoothstep(8.,2.,distance(p,vec2(-18.,50.))),max(smoothstep(9.,3.,distance(p,vec2(122.,78.))),smoothstep(12.,4.,distance(p,vec2(134.,65.)))))))*smoothstep(.2,.4,b+c*.12));return g*(.86+.28*c);}`;
 const dominant = `vec2 flatUv(vec3 p,vec3 n){vec3 a=abs(n);return a.y>.62?p.xz:a.x>a.z?p.zy:p.xy;}`;
 const LIT = (extra = '') => `float gBr=0.;float gPt=1.;float gSun=0.;float gGloss=0.;vec3 gThru=vec3(0.);
 void RE_Direct_Lambert(IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){

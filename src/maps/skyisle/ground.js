@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { M, V3, clamp, lerp, noise, rng, ss } from '../../lib/util.js';
 import { Mesher, patch } from './gfx.js';
-import { EAST, ENDS, FALL, GH, GS, GW, GX, GZ, HOUSES, ISLES, ISLETS, Isle, LOOK, MAIN, MILL, OBS, PLAZA, POOL, RUINS, SEA, STEP_UP, TREE, gy, heightGrid, roadDist, streamAt, topOf, who } from './layout.js';
+import { EAST, ENDS, FALL, GH, GS, GW, GX, GZ, HOUSES, ISLES, ISLETS, Isle, LOOK, MAIN, MILL, OBS, PLAZA, POOL, RUINS, SEA, STEP_UP, TREE, gy, heightGrid, roadDist, slabDist, streamAt, topOf, who } from './layout.js';
 
 /** R 길, G 마을의 돌길, B 물가, A 나무 밑 */
 export function splatTexture() {
@@ -9,7 +9,8 @@ export function splatTexture() {
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     if (heightGrid[j * GW + i] < -900) continue; const x = GX + i * GS, z = GZ + j * GS, o = (j * GW + i) * 4, r = roadDist(x, z), w = x > -14 && x < 74 && z > -16 && z < 84 ? streamAt(x, z) : null, p = Math.hypot(x - POOL.x, z - POOL.z) - POOL.r;
     let town = 0; for (const h of HOUSES) town = Math.max(town, 1 - Math.hypot(x - h.x, z - h.z) / 14); town = Math.max(town, 1 - Math.hypot(x - PLAZA.x, z - PLAZA.z) / 15); let door = 9; for (const h of HOUSES) door = Math.min(door, Math.hypot(x - h.x, z - h.z) - Math.max(h.a, h.b) - 0.35); for (const [q, R] of [[RUINS, 2.9], [LOOK, 4.0], [OBS, 3.8], [MILL, 3.9]]) door = Math.min(door, Math.hypot(x - q.x, z - q.z) - R);
-    d[o] = 255 * clamp(0.5 - Math.min(r, door + 0.4) / 1.8); d[o + 1] = 255 * ss(0.05, 0.4, town); d[o + 2] = 255 * Math.max(w ? 1 - ss(w.w - 0.1, w.w + 0.95, w.d) : 0, 1 - ss(-0.2, 1.0, p)); d[o + 3] = 255 * Math.max(1 - ss(6, 17, Math.hypot(x - TREE.x, z - TREE.z)), 0);
+    town = Math.max(town, 1.3 - Math.hypot(x + 15, z - 58) / 20, 1.3 - Math.hypot(x - 133, z - 75) / 15); const ruin = slabDist(x, z); if (ruin < 1) town = 1;
+    d[o] = 255 * clamp(0.5 - Math.min(r, door + 0.4, ruin * 1.6 - 0.15) / 1.8); d[o + 1] = 255 * ss(0.05, 0.4, town); d[o + 2] = 255 * Math.max(w ? 1 - ss(w.w - 0.1, w.w + 0.95, w.d) : 0, 1 - ss(-0.2, 1.0, p)); d[o + 3] = 255 * Math.max(1 - ss(6, 17, Math.hypot(x - TREE.x, z - TREE.z)), 0);
   }
   const t = new THREE.DataTexture(d, GW, GH); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
@@ -54,8 +55,8 @@ export function boulder(m, seed, mat, col = [1, 1, 1], N = 12) { const o = m.cou
 
 export function buildGround(world, uni, mats) {
   const { scene } = world, r = rng(41), gm = world.own(groundMat(uni, mats)); mats.ground = gm;
-  for (const [isle, a, b] of [[MAIN, 480, 128], [EAST, 220, 52]]) { const g = new THREE.Mesh(topMesh(isle, a, b), gm); g.receiveShadow = true; g.castShadow = false; g.matrixAutoUpdate = false; scene.add(g); }
-  underMesh(new Mesher(), MAIN, 340, 76).mesh(scene, mats.rock, { cast: false }); underMesh(new Mesher(), EAST, 150, 40).mesh(scene, mats.rock, { cast: false });
+  for (const [isle, a, b] of [[MAIN, 440, 116], [EAST, 180, 40]]) { const g = new THREE.Mesh(topMesh(isle, a, b), gm); g.receiveShadow = true; g.castShadow = false; g.matrixAutoUpdate = false; scene.add(g); }
+  underMesh(new Mesher(), MAIN, 320, 66).mesh(scene, mats.rock, { cast: false }); underMesh(new Mesher(), EAST, 130, 32).mesh(scene, mats.rock, { cast: false });
   for (const i of ISLETS) underMesh(new Mesher(), i, i.r > 10 ? 120 : 64, i.r > 10 ? 34 : 16, { top: i.r > 10 ? 14 : 8 }).mesh(scene, mats.rock, { cast: false });
   // 걸을 수 없는 먼 섬
   const FAR = [[-330, -250, 46, 30, 41], [-60, -430, 58, 70, 42], [250, -340, 38, 95, 43], [420, -120, 52, 10, 44], [400, 190, 36, -20, 45], [120, 420, 44, 15, 46], [-300, 280, 50, 40, 47], [-470, -20, 40, 85, 48], [40, -640, 70, 150, 49], [-520, -420, 60, 120, 50], [620, -420, 80, 90, 51]].map(([x, z, R, h0, seed]) => new Isle({ x, z, r: R, h0, seed, deep: R * 1.05, wob: 1.35 }));

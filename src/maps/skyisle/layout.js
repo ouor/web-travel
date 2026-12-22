@@ -33,8 +33,8 @@ export const TREE = { x: 6, z: -22, r: 5 }, POOL = { x: -1, z: -8.5, r: 3.4 }, P
 const FALLA = 0.86; // 물이 떨어지는 쪽의 각도
 const hillsMain = (x, z, e) => {
   const rim = ss(0, 20, e), n = fbm(x * 0.022 + 3, z * 0.022 + 9, 3), bump = (a, b, r, h) => h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r));
-  let y = 0.9 + n * 3.4 + bump(TREE.x, TREE.z, 26, 5.6) + bump(MILL.x, MILL.z, 17, 5.4) + bump(RUINS.x, RUINS.z, 20, 4.4) + bump(-46, -48, 24, 5) + bump(-20, 72, 18, 1.8);
-  y *= rim; y += (noise(x * 0.35, z * 0.35) - 0.5) * 0.16 * rim;
+  let y = 0.9 + n * 3.4 + bump(TREE.x, TREE.z, 26, 5.6) + bump(MILL.x, MILL.z, 17, 5.4) + bump(RUINS.x, RUINS.z, 20, 4.4) + bump(-46, -48, 24, 5) ;
+  y *= rim; y += bump(-17.5, 65, 13.5, 4.6) * ss(0, 13, e) + (noise(x * 0.35, z * 0.35) - 0.5) * 0.16 * rim; // 마을과 나무가 내려다보이는 남쪽 언덕
   for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 5) y = lerp(y, p.y, 1 - ss(p.r, p.r + 5, d)); }
   const dr = roadDist(x, z); if (dr < 3) y -= 0.07 * (1 - ss(-0.4, 0.5, dr));
   const w = streamAt(x, z); if (w.d < 12) { y = lerp(y, Math.max(w.y + 0.34, 0) + Math.max(0, w.d - w.w) * 0.12, 1 - ss(w.w + 0.9, 12, w.d)); y = lerp(y, w.y - 0.42, 1 - ss(w.w * 0.45, w.w + 0.55, w.d)); }
@@ -87,21 +87,26 @@ export const HOUSES = [
 ];
 const PADS = [...HOUSES.map((h) => ({ x: h.x, z: h.z, r: h.a + 1.4 })), { ...PLAZA, r: PLAZA.r }, { ...RUINS, r: RUINS.r }, { ...MILL, r: 6 }, { ...LOOK, r: 3.6 }];
 
+// 선돌 터에 고리로 깔린 돌: [반지름, 개수]. 군데군데 빠져 있다
+export const SLABS = [[4.0, 22], [4.75, 26], [5.5, 30]], slabAt = (i, q) => noise(i * 0.55 + q, q) >= 0.36;
+/** 깔린 돌의 가장자리까지의 거리. 돌 위에서 음수 */
+export function slabDist(x, z) { const dx = x - RUINS.x, dz = z - RUINS.z, d = Math.hypot(dx, dz); let b = d - 3.15; if (d > 7) return 9; const a = (Math.atan2(dx, dz) + 6.283185) % 6.283185; for (const [q, n] of SLABS) { const i = Math.floor((a / 6.283185) * n) % n; b = Math.min(b, Math.abs(d - q) - 0.36 + (slabAt(i, q) ? 0 : 0.5)); } return b; }
+
 // ── 길
 export const ENDS = (() => { const a = Math.atan2(EAST.z - 0, EAST.x), p = MAIN.R(a) - 1.2, q = EAST.R(a + Math.PI) - 1.2; return { a, ax: Math.cos(a) * p, az: Math.sin(a) * p, bx: EAST.x - Math.cos(a) * q, bz: EAST.z - Math.sin(a) * q }; })();
 const path = (pts, w, main) => ({ pts: smoothPath(pts, 6), w, main });
 export const FORD = { x: 7.6, z: 27, rot: 0 }; // 마을 돌다리
 export const ROADS = [
-  path([[-20, 80], [-16, 68], [-20, 56], [-13, 45.5], [-9, 37]], 0.9, true), path([[-9, 27], [-12.5, 17], [-10.5, 7], [-6.5, -1], [-6, -6]], 0.85, true),
+  path([[-17.6, 66], [-15.6, 61.5], [-12.6, 56], [-14.2, 50.5], [-13, 45.5], [-9, 37]], 0.9, true), path([[-9, 27], [-12.5, 17], [-10.5, 7], [-6.5, -1], [-6, -6]], 0.85, true),
   path([[-1, 30], [4, 28.6], [12, 26.6], [22, 26.8], [33, 36.5], [46, 43.5], [62, 44], [ENDS.ax - 3, ENDS.az - 0.5], [ENDS.ax + 0.6, ENDS.az]], 0.9, true),
   path([[-13, 33.5], [-23, 30], [-36, 29], [-47, 31], [-51.4, 28.9]], 0.95), path([[-50, 20], [-62, 8], [-72, -8], [LOOK.x + 4.4, LOOK.z + 1.2]], 0.85), path([[-6.2, -7], [-10, -20], [-3, -34], [14, -40], [32, -44], [44, -45.5]], 0.85),
-  path([[LOOK.x + 4.4, LOOK.z - 1], [-62, -34], [-38, -38], [-12, -31]], 0.75), path([[22, 27], [26, 14], [28, -4], [36, -24], [46, -38]], 0.75), path([[ENDS.bx - 0.6, ENDS.bz], [ENDS.bx + 4, ENDS.bz + 1.5], [125, 72.5], [131, 76.6], [134.6, 79.4]], 0.85), path([[6, 47], [9, 45.5], [12, 46.5]], 0.6), path([[-9, 37], [-4, 37.5], [3, 50], [4, 54]], 0.6),
+  path([[LOOK.x + 4.4, LOOK.z - 1], [-62, -34], [-38, -38], [-12, -31]], 0.75), path([[22, 27], [26, 14], [28, -4], [36, -24], [46, -38]], 0.75), path([[ENDS.bx - 0.6, ENDS.bz], [ENDS.bx + 4, ENDS.bz + 1.5], [125, 72.5], [131, 76.6], [134.6, 79.4]], 0.85), path([[143, 72.6], [137, 71.6], [131, 72.6], [125.5, 72.6]], 0.85), path([[6, 47], [9, 45.5], [12, 46.5]], 0.6), path([[-9, 37], [-4, 37.5], [3, 50], [4, 54]], 0.6),
 ];
 // 집마다 문 앞에서 가까운 길까지 오솔길을 낸다
 for (const h of HOUSES) { const x = h.x + Math.sin(h.rot) * (h.b + 0.7), z = h.z + Math.cos(h.rot) * (h.b + 0.7); let b = 1e9, q = null; for (const r of ROADS) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; q = p; } } { const d = Math.hypot(PLAZA.x - x, PLAZA.z - z) - PLAZA.r; if (d < b) { b = d; q = [PLAZA.x + ((x - PLAZA.x) * PLAZA.r) / (d + PLAZA.r), PLAZA.z + ((z - PLAZA.z) * PLAZA.r) / (d + PLAZA.r)]; } } if (b > 1 && b < 13) ROADS.push(path([[x, z], [(x + q[0]) / 2 + Math.sin(h.rot) * 0.5, (z + q[1]) / 2 + Math.cos(h.rot) * 0.5], [q[0], q[1]]], 0.55)); }
 const roadNear = new Near(ROADS.flatMap((r) => segsOf(r.pts, r.w)));
-export function roadDist(x, z) { return Math.min(roadNear.dist(x, z), Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r); }
-for (const p of PADS) { p.y = 0; const e = MAIN.inset(p.x, p.z); }
+export function roadDist(x, z) { return Math.min(roadNear.dist(x, z), Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r, Math.hypot(x + 17.6, z - 66) - 2, Math.hypot(x - 142.6, z - 72.6) - 1.9); }
+for (const p of PADS) p.y = 0;
 // 집터의 높이는 집터가 없는 땅에서 잰다
 { const list = PADS.splice(0); const ys = list.map((p) => { const w = streamAt(p.x, p.z); return Math.max(MAIN.top(p.x, p.z), w.d < 12 ? w.y + 0.5 : 0); }); list.forEach((p, i) => { p.y = p.x === LOOK.x ? LOOK.y - 0.04 : ys[i]; }); PADS.push(...list); }
 
