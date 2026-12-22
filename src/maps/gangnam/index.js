@@ -35,12 +35,13 @@ export default {
 
   async build({ world, step }) {
     await step(0.03); const book = new SignBook(world), [back, front] = interiors(world), ads = posters(world), { S } = K; await step(0.08);
-    const mats = { city: K.cityMat(), facade: K.facadeMat(), facadeP: K.facadeProxy(), shop: K.shopMat(back, front), shopP: K.shopProxy(back), road: K.roadMat(), pave: K.paveMat(), screen: screenMat(ads) };
+    const mats = { city: K.cityMat(), cityP: K.cityProxy(), facade: K.facadeMat(), facadeP: K.facadeProxy(), shop: K.shopMat(back, front), shopP: K.shopProxy(back), road: K.roadMat(), pave: K.paveMat(), screen: screenMat(ads) };
     const site = new Site(world, book, mats), town = Object.assign(new Town(site), { beacons: [], uniforms: { ...S, uTime: U.uTime } });
     buildGround(world, mats); await step(0.15); planTown(town); await step(0.35); skyline(town); await step(0.42); buildPlaza(town); buildAlley(town); await step(0.5); buildPark(site); await step(0.6); buildStreet(site); plantTrees(site, town.extraTrees); await step(0.72);
     tickSignals(0); buildTraffic(site); await step(0.8); buildPeople(site); beacons(town); await step(0.86);
-    site.bakeLight(); await step(0.9); site.build(); book.settle('선정릉서울과조선왕밤산책로열림다정한방옷장너머별주막'); buildMirror(world); Object.values(mats).forEach((m) => world.own(m)); await step(0.97);
+    site.bakeLight(); await step(0.9); site.build(); book.settle('선정릉서울과조선왕밤산책로열림다정한방옷장너머별주막'); buildMirror(world, hill); Object.values(mats).forEach((m) => world.own(m)); await step(0.97);
 
+    let seen = null; world.onUpdate(({ player }) => { if (player.vrm !== seen) { seen = player.vrm; player.root.traverse((o) => o.layers.enable(1)); } }); // 캐릭터도 웅덩이에 비친다
     world.onUpdate(({ T, time }) => { S.uLamp.value = T.lamp; S.uWet.value = clamp((T.lamp - 0.3) * 1.43); tickSignals(time); });
     // 소리: 차 소리는 찻길에서, 웅성거림은 골목과 교차로에서 커진다
     const road = (p) => { let d = Math.max(0, Math.abs(p.z) - MAIN); for (const c of CROSS) d = Math.min(d, Math.max(0, Math.abs(p.x - c.x) - c.w)); return clamp(1 - d / 45); };

@@ -16,6 +16,9 @@ export function dye(geo, mtx, color = 0xffffff, rough = 0.6, glow = 0) {
 /** 여러 조각을 한 형상으로. parts: [형상, 행렬, 색, 거칠기, 발광][] */
 export const fuse = (parts) => mergeGeometries(parts.map((p) => dye(...p)));
 
+/** 거울 화면에만 나오는 짝. 형상과 놓인 자리를 함께 쓴다 */
+export const twin = (o, mat) => { const p = new THREE.InstancedMesh(o.geometry, mat, 0); p.instanceMatrix = o.instanceMatrix; p.instanceColor = o.instanceColor; p.count = o.count; p.boundingSphere = o.boundingSphere; p.frustumCulled = o.frustumCulled; p.layers.set(1); return p; };
+
 /** 정점 자료를 직접 쌓는 버퍼. extra: { 이름: 성분 수 } */
 export class Buf {
   constructor(extra) { this.extra = extra; this.a = { position: [], normal: [], uv: [] }; for (const k in extra) this.a[k] = []; this.idx = []; this.n = 0; }
@@ -53,7 +56,7 @@ export class Site {
     const signs = this.book.pages.map((p) => [K.signMat(p.tex), K.signProxy(p.tex)]);
     for (const [k, z] of this.zones) {
       const far = k.endsWith('2');
-      if (z.city.length) { mesh(mergeGeometries(z.city), mats.city, !far); z.city.forEach((g) => g.dispose()); }
+      if (z.city.length) { const g = mergeGeometries(z.city); mesh(g, mats.city, !far); if (!far) mesh(g, mats.cityP, false, 1); z.city.forEach((q) => q.dispose()); }
       if (z.facade.n) { const g = z.facade.geometry(); mesh(g, mats.facade, !far); mesh(g, mats.facadeP, false, 1); }
       if (z.shop.n) { const g = z.shop.geometry(); mesh(g, mats.shop, false); mesh(g, mats.shopP, false, 1); }
       z.sign.forEach((b, i) => { if (!b) return; const g = b.geometry(); mesh(g, signs[i][0], false); mesh(g, signs[i][1], false, 1); });
@@ -61,7 +64,7 @@ export class Site {
     }
     for (const { geo, list } of this.inst.values()) { // 네 덩이로 나눠 담아 먼 곳은 건너뛴다
       const by = new Map(); list.forEach((q) => { const k = Math.floor((q[0].elements[12] + 600) / 300); if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
-      for (const l of by.values()) { const o = new THREE.InstancedMesh(geo, mats.city, l.length); l.forEach(([m, c], i) => { o.setMatrixAt(i, m); o.setColorAt(i, _c.set(c)); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); scene.add(o); }
+      for (const l of by.values()) { const o = new THREE.InstancedMesh(geo, mats.city, l.length); l.forEach(([m, c], i) => { o.setMatrixAt(i, m); o.setColorAt(i, _c.set(c)); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); scene.add(o, twin(o, mats.cityP)); }
     }
   }
   /** 모은 빛을 1m 격자 한 장으로 굽는다 */
@@ -102,19 +105,19 @@ export const oval = (w, d, n = 40, p = 1) => Array.from({ length: n }, (_, i) =>
 
 /**
  * 움직이는 무리. 가까운 것부터 담아 보이는 것만 그리고, 그림자는 앞의 몇십만 드리운다.
- * list 의 항목은 x,y,z 를 갖고, attrs 는 { 속성 이름: 항목 => [값…] }
+ * proxy: 거울 화면용 재질. 110m 안쪽만 비친다. list 의 항목은 x,y,z 를 갖고, attrs 는 { 속성 이름: 항목 => [값…] }
  */
 export class Herd {
-  constructor(scene, geo, mat, list, attrs, { far = 300, shadow = 55, close = 0 } = {}) {
+  constructor(scene, geo, mat, list, attrs, { far = 300, shadow = 55, close = 0, proxy = null } = {}) {
     Object.assign(this, { list, far, shadow, close, attrs: Object.entries(attrs) }); this.near = 0; this.buf = this.attrs.map(([k, fn]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(list.length * fn(list[0]).length), fn(list[0]).length); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, b); return b; });
-    const m = (this.mesh = new THREE.InstancedMesh(geo, mat, list.length)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); let n = 0; m.onBeforeShadow = () => { n = m.count; m.count = this.near; }; m.onAfterShadow = () => { m.count = n; };
+    const m = (this.mesh = new THREE.InstancedMesh(geo, mat, list.length)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); if (proxy) scene.add((this.twin = twin(m, proxy))); let n = 0; m.onBeforeShadow = () => { n = m.count; m.count = this.near; }; m.onAfterShadow = () => { m.count = n; };
   }
   /** pose(항목): 놓을 행렬 */
   update(camera, pose) {
     const c = camera.position, d = camera.getWorldDirection(_v), { mesh: m, buf } = this, show = [];
     for (const p of this.list) { const x = p.x - c.x, z = p.z - c.z, D = Math.hypot(x, z); if (D < this.far && D > this.close && (D < 30 || x * d.x + z * d.z > 0)) { p.D = D; show.push(p); } } show.sort((a, b) => a.D - b.D); this.near = 0;
-    show.forEach((p, i) => { m.setMatrixAt(i, pose(p)); this.attrs.forEach(([, fn], k) => buf[k].set(fn(p), i * buf[k].itemSize)); if (p.D < this.shadow) this.near++; });
-    m.count = show.length; m.instanceMatrix.needsUpdate = true; buf.forEach((b) => { b.needsUpdate = true; });
+    let seen = 0; show.forEach((p, i) => { if (p.D < 110) seen++; m.setMatrixAt(i, pose(p)); this.attrs.forEach(([, fn], k) => buf[k].set(fn(p), i * buf[k].itemSize)); if (p.D < this.shadow) this.near++; });
+    m.count = show.length; if (this.twin) this.twin.count = seen; m.instanceMatrix.needsUpdate = true; buf.forEach((b) => { b.needsUpdate = true; });
   }
 }
 const _v = new THREE.Vector3();

@@ -5,7 +5,7 @@ import { CORNER, CROSS, HILL_GLSL, LANE, MAIN, PLAZA, ALLEY } from './layout.js'
 /** 맵 전체가 함께 쓰는 유니폼. 밤거리의 빛은 실제 조명 대신 미리 구운 빛 지도(uLM)로 비춘다 */
 export const S = {
   uLamp: { value: 1 }, uWet: { value: 1 }, uLM: { value: null }, uLMr: { value: new THREE.Vector4() },
-  uRefl: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
+  uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflPx: { value: 640 }, uFogC: { value: new THREE.Color() }, uFogD: { value: 0 },
 };
 const F = (v) => Number(v).toFixed(3);
 
@@ -15,15 +15,17 @@ ${NOISE}${HILL_GLSL}
 vec3 cityLight(vec3 p,vec3 n){vec2 q=(p.xz+n.xz*1.8-uLMr.xy)*uLMr.zw;float h=p.y-hill(p.x);
  return texture2D(uLM,q).rgb*exp(-max(h-3.5,0.)*.13)*(.7+.3*n.y)*uLamp;}
 float cx(float a,float lo,float hi,float w){w=max(w*.7,1e-4);return smoothstep(lo-w,lo+w,a)*(1.-smoothstep(hi-w,hi+w,a));}
-/* 반사: 하늘과, 길 건너편 건물을 흉내 낸 띠 */
-vec3 cityEnv(vec3 p,vec3 d){
- vec3 sky=mix(uSkyLo,uSkyHi,pow(smoothstep(0.,.75,max(d.y,0.)),.62));sky+=uSunCol*pow(max(dot(d,uSunDir),0.),24.)*.25*(1.-uLamp);
- float day=1.-uLamp;if(d.y<-.02)return mix(uSkyLo*.22,cityLight(p+d*3.,vec3(0,1,0))*.3+uSkyLo*.1,uLamp);
- float s=abs(d.z)>abs(d.x)*.35?1.:0.;float t=s>.5?(sign(d.z)*31.-p.z)/d.z:60./abs(d.x);if(t<0.)t=60.;vec3 h=p+d*t;
- float u=s>.5?h.x:h.z,b=floor(u/21.),y=h.y-hill(h.x),H=22.+70.*h12(vec2(b,7.+sign(d.z)));if(y>H)return sky;
- vec2 c=vec2(u/2.4,y/3.7),g=floor(c),f=fract(c);float w=step(.12,f.x)*step(.28,f.y),L=step(h12(g+b),.42);
- vec3 wall=mix(uSkyLo*(.22+.3*h12(vec2(b,3.))),vec3(.02,.022,.035),uLamp);
- vec3 lit=mix(vec3(1.,.74,.45),vec3(.78,.9,1.),h12(g*1.7+b))*.55*uLamp*L;return mix(wall,mix(sky*.45,lit,uLamp),w*.8);}
+/* 창과 차체에 비치는 모습: 길 건너편 건물 띠. 시선이 실제로 닿는 자리로 그리므로 고개를 돌려도 비친 것이 세상에 붙어 있다. bl 1 이면 창 하나하나가 뭉개진다 */
+vec3 cityEnv(vec3 p,vec3 d,float bl){
+ float day=1.-uLamp,g=hill(p.x),sg=d.z<0.?-1.:1.,W=max(31.,sg*p.z+30.),t=(W-sg*p.z)/max(abs(d.z),.004);
+ vec3 sky=mix(uSkyLo,uSkyHi,pow(smoothstep(0.,.75,max(d.y,0.)),.62))+uSunCol*pow(max(dot(d,uSunDir),0.),24.)*.25*day,haze=mix(uSkyLo,uSkyHi,.12);
+ vec3 h=p+d*t;float u=h.x,b=floor(u/21.),y=h.y-hill(clamp(h.x,-560.,560.)),H=22.+70.*h12(vec2(b,7.+sg)),far=1.-exp(-t*t*2.2e-5);
+ vec2 c=vec2(u/2.4,y/3.7),q=floor(c),f=fract(c),fw=fwidth(c);float soft=max(bl,smoothstep(.25,.7,max(fw.x,fw.y)));
+ float w=mix(cx(f.x,.12,1.,fw.x)*cx(f.y,.28,1.,fw.y),.63,soft),L=mix(step(h12(q+b),.42),.42,soft);
+ vec3 wall=mix(uSkyLo*(.22+.3*h12(vec2(b,3.))),vec3(.02,.022,.035),uLamp),lit=mix(mix(vec3(1.,.74,.45),vec3(.78,.9,1.),h12(q*1.7+b)),vec3(.9,.82,.72),soft)*.55*uLamp*L;
+ vec3 o=mix(wall,mix(sky*.45,lit,uLamp),w*.8);float e=fwidth(y)+.05+bl*7.;o=mix(o,sky,smoothstep(H-e,H+e,y));o=mix(o,mix(sky,haze,smoothstep(.5,0.,d.y)),far);
+ if(d.y<0.){float tg=max(p.y-g,0.)/max(-d.y,1e-3);vec3 gp=p+d*min(tg,t);vec3 road=mix(uSkyLo*.24,cityLight(vec3(gp.x,hill(gp.x),gp.z),vec3(0.,1.,0.))*.16+uSkyLo*.12,uLamp);float s=.15+bl*3.;o=mix(o,road,smoothstep(s,-s,y));}
+ return o;}
 `;
 const VARY = 'varying vec3 vWP;varying vec3 vWN;';
 const uni = (s) => Object.assign(s.uniforms, S, { uTime: U.uTime, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo, uSunDir: U.uSunDir, uSunCol: U.uSunCol });
@@ -47,6 +49,8 @@ export function patch(mat, key, { vhead = '', vbody = '', head = '', body = '', 
   };
   mat.customProgramCacheKey = () => `gangnam-${key}`; return mat;
 }
+/** 길 끝에서 차가 서서히 나타나고 사라지는 정도. 거리는 flow.js 의 LONG·SHORT 에 맞춘다 */
+export const CAR_FADE = 'float carFade(vec3 p){return (1.-smoothstep(500.,540.,abs(p.x)))*(1.-smoothstep(243.,280.,abs(p.z)));}\n';
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true, ...o });
 
 /**
@@ -55,11 +59,12 @@ const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors
  */
 export const cityMat = (car = false) => patch(std({}), car ? 'car' : 'city', {
   vhead: `varying vec2 vPR;${car ? 'attribute float aBrake;varying float vBr;' : ''}`, vbody: `vPR=uv;${car ? 'vBr=aBrake;' : ''}`,
-  head: `varying vec2 vPR;${car ? 'varying float vBr;' : ''}`,
-  body: `rgh=vPR.x;float g=vPR.y;vec3 col=diffuseColor.rgb;
+  head: `varying vec2 vPR;${car ? `varying float vBr;${CAR_FADE}` : ''}`,
+  body: `${car ? 'if(carFade(vWP)<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;' : ''}rgh=vPR.x;float g=vPR.y;vec3 col=diffuseColor.rgb;
 if(g>0.){float k=g>35.?${car ? '.35+uLamp*.75+vBr*3.2' : '1.'}:g>25.?.4+uLamp*5.:g>10.?g-10.:g*(.1+.9*uLamp);add+=col*k;diffuseColor.rgb*=.35;}
 else{float nz=n3(vWP*1.7);diffuseColor.rgb*=.9+.18*nz*step(.35,rgh);
- if(rgh<.45){vec3 R=reflect(-gV,gN);float fr=mix(.05,.75,pow(1.-max(dot(gN,gV),0.),4.))*(1.-rgh*1.6);add+=cityEnv(vWP,R)*max(fr,.1);}}`,
+ // 비치는 것은 유리(또렷하게)와 도장면(뭉개져서 은은하게)뿐이다. 콘크리트·고무·천은 거칠기가 커서 빠진다
+ if(rgh<.4){float fr=mix(.04,${car ? '.55' : '.5'},pow(1.-max(dot(gN,gV),0.),5.))*(1.-rgh*1.8);add+=cityEnv(vWP,reflect(-gV,gN),smoothstep(.07,.16,rgh))*fr;}}`,
 });
 
 // ── 건물 외벽
@@ -100,8 +105,8 @@ if(lod<.98&&ds<170.&&win>0.){ // 방 안을 상자로 보고 시선이 닿는 �
 vec3 wall=vB.rgb;float jn=1.-.22*(1.-lod)*(1.-cx(fract(vF.x/1.35),.012,.988,fw.x*BH.x/1.35)*cx(fract(vF.y/BH.y*2.),.012,.988,fw.y*2.));wall*=jn*(.86+.22*fbm2(vF*vec2(.35,.12)+sd*40.));
 if(vF.y<0.)wall=vB.rgb*(.55+.2*h12(floor(vF/vec2(1.2,.6))));
 float spand=st<.5||(st>1.5&&st<2.5)?(1.-win)*cx(f.x,R.x,R.z,fw.x)*step(0.,vF.y)*step(gN.y,.7):0.;if(st>.5)spand=0.;
-vec3 nn=normalize(gN+T*(h12(c+sd)-.5)*.05+vec3(0.,(h12(c+sd+4.)-.5)*.035,0.));float nv=max(dot(gN,gV),0.),fr=mix(.16+.12*(1.-uLamp),1.,pow(1.-nv,4.));
-vec3 env=cityEnv(vWP,reflect(-gV,nn))*glass;float g=win+spand*.8;
+vec3 nn=normalize(gN+T*(h12(c+sd)-.5)*.05+vec3(0.,(h12(c+sd+4.)-.5)*.035,0.));float nv=max(dot(gN,gV),0.),fr=mix(.07+.2*(1.-uLamp),1.,pow(1.-nv,5.));
+vec3 env=cityEnv(vWP,reflect(-gV,nn),lod)*glass;float g=win+spand*.8;
 diffuseColor.rgb=mix(wall,glass*.035,g);rgh=mix(.82,.2,g);
 add+=win*lit*inner*(1.-fr)*(uLamp*1.15+.05)+win*(1.-lit)*inner*.035+g*env*fr;
 if(gN.y<.7&&vF.y>=0.&&st<5.5)add+=accent(vF,c,f,st,sd,vC.x,vC.y,fw)*uLamp;`,
@@ -121,7 +126,7 @@ r*=mix(1.15,.8,h.z/D);
 float t1=1.5/rd.z;vec3 h1=p+rd*t1;if(h1.x>0.&&h1.x<W&&h1.y>0.&&h1.y<3.6){vec4 a=textureGrad(uFront,cell(vA.x,vec2(h1.x/W,h1.y/3.6)),gx,gy);r=mix(r,a.rgb,a.a);}
 float n=max(1.,floor(W/1.7)),fx=fract(vF.x/W*n),wx=fw.x*n/W,m=1.-cx(fx,.03,.97,wx);m=max(m,1.-cx(vF.y,.1,H-.08,fw.y));m=max(m,cx(vF.y,2.45,2.53,fw.y));
 float dr=floor(n*.5);if(floor(vF.x/W*n)==dr)m=max(m,cx(abs(fx-.5)*W/n,0.,.02,fw.x)*step(vF.y,2.45)),m=max(m,cx(abs(abs(fx-.5)*W/n-.11),0.,.018,fw.x)*cx(vF.y,.8,1.5,fw.y));
-float nv=max(dot(gN,gV),0.),fr=mix(.06,.9,pow(1.-nv,5.));vec3 env=cityEnv(vWP,reflect(-gV,gN));
+float nv=max(dot(gN,gV),0.),fr=mix(.05,.9,pow(1.-nv,5.));vec3 env=cityEnv(vWP,reflect(-gV,gN),0.);
 diffuseColor.rgb=mix(vec3(.02),vec3(.09,.09,.1),m);rgh=mix(.12,.5,m);add+=(1.-m)*(r*(1.-fr)*(.2+.62*uLamp)+env*fr);`,
 });
 
@@ -151,9 +156,21 @@ vec3 paint(vec2 p,vec2 w){vec4 c=nearX(p.x);float u=abs(p.x-c.x)-c.y,v=abs(p.y)-
   vec2 q=vec2(p.x-c.x,p.y);o.y=max(o.y,.8*max(cx(abs(abs(q.y)-.5-${F(LANE)}*2.),-.1,.06,w.y)*dash(q.x,.7,2.,w.x),0.));}
  return o;}
 `;
-/** 비 갠 밤의 젖은 아스팔트. 거울 화면(uRefl)을 세로로 번지게 읽는다 */
+/**
+ * 젖은 바닥의 반사. 거울 카메라의 화면을 '반사된 시선이 닿는 자리'로 찾아 읽는다. 화면 좌표로 읽으면 고개를 돌릴 때 비친 것이 바닥 위를 미끄러진다.
+ * N: 잔물결이 섞인 법선, rough: 퍼지는 각도(라디안). 언덕에서도 법선이 바닥을 따르므로 어긋나지 않는다
+ */
+const WET = /* glsl */`uniform sampler2D uRefl;uniform mat4 uReflM;uniform float uReflPx;
+vec3 wetRefl(vec3 P,vec3 N,vec3 V,float rough,float jit){
+ vec3 h=normalize(vec3(V.x,0.,V.z)+1e-5),s=vec3(0.);float lod=log2(max(1.,rough*.5*uReflPx)),k=0.;
+ for(int i=0;i<9;i++){float a=(float(i)-4.+jit)*.25,w=exp(-a*a*2.2);vec3 R=reflect(-V,normalize(N+h*a*rough));R.y=max(abs(R.y),.004);
+  float t=min((28.5-sign(R.z)*P.z)/max(abs(R.z),1e-3),130.);vec4 q=uReflM*vec4(P+R*t,1.);vec4 c=texture2DLodEXT(uRefl,q.xy/q.w,lod);
+  s+=(min(c.rgb,vec3(6.))+(1.-min(c.a,1.))*mix(uFogC,mix(uSkyLo,uSkyHi,pow(smoothstep(0.,.75,R.y),.62)),smoothstep(0.,.17,R.y)))*w;k+=w;}
+ return s/k;}
+`;
+/** 비 갠 밤의 아스팔트. 웅덩이만 또렷하게 비치고, 나머지는 비스듬히 볼 때만 불빛이 뿌옇게 번진다. 낮에는 마른 길이다 */
 export const roadMat = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.95 }), 'road', {
-  head: `uniform sampler2D uRefl;uniform vec2 uRes;${PAINT}`,
+  head: `uniform vec3 uFogC;${WET}${PAINT}`,
   body: `vec2 p=vWP.xz,w=fwidth(p);float ds=distance(cameraPosition,vWP);float a=n2(p*.21),b=n2(p*14.)*smoothstep(26.,4.,ds),lane=abs(fract((abs(p.y)-.5)/${F(LANE)})-.5);
 vec3 col=vec3(.115,.118,.128)*(.78+.34*a+.3*(b-.4))*(1.-.12*smoothstep(.3,.12,abs(lane-.25)));
 float pt=step(.93,h12(floor(p/vec2(7.3,3.25))+3.))*cx(fract(p.x/7.3),.1,.8,w.x)*cx(fract(p.y/3.25),.15,.85,w.y);col*=1.-.24*pt; // 덧댄 자국
@@ -161,14 +178,15 @@ vec2 mc=floor(p/vec2(23.,6.5)),mp=(fract(p/vec2(23.,6.5))-.5)*vec2(23.,6.5)+vec2
 if(mh>0.)col=mix(col,vec3(.16,.16,.165)*(.6+.5*step(.5,fract(mp.x*9.))*step(.5,fract(mp.y*9.))+.5*smoothstep(.3,.33,mr)),mh);
 vec3 o=paint(p,w)*(1.-mh);float wear=smoothstep(.12,.5,n2(p*2.7)*.6+n2(p*9.)*.4+.18);o*=mix(.35,.95,wear);
 col=mix(col,vec3(.62,.44,.08),o.x);col=mix(col,vec3(.66),o.y);col=mix(col,vec3(.1,.27,.6),o.z);
-float pud=smoothstep(.5,.72,fbm2(p*.23+4.)+.12*smoothstep(12.,16.5,abs(p.y))),wet=uWet*mix(.42,1.,pud);
-col*=1.-.5*uWet;diffuseColor.rgb=col;rgh=mix(.93,.55,wet);
-vec2 e=vec2(.06,0.);float n0=n2(p*7.);vec2 dn=vec2(n2((p+e)*7.)-n0,n2((p+e.yx)*7.)-n0)*smoothstep(40.,5.,ds)*(1.-pud*.85);bump=vec3(-dn.x,0.,-dn.y)*.5;
-if(wet>.01){vec2 s=gl_FragCoord.xy/uRes+dn*vec2(.035,.05);float nv=max(gV.y,0.),fr=mix(.045,.78,pow(1.-nv,4.));float ro=mix(3.4,1.2,pud);vec3 r=vec3(0.);
- for(int i=-2;i<=2;i++){float k=float(i);r+=texture2DLodEXT(uRefl,s+vec2(0.,k*mix(.03,.008,pud)),ro).rgb*(.32-.08*abs(k));}add+=min(r,vec3(5.))*fr*wet*1.15;}`,
+float gut=smoothstep(12.5,16.3,abs(p.y)),pud=smoothstep(.6,.655,fbm2(p*.23+4.)+.07*(n2(p*1.9)-.5)+.09*gut)*uWet*(1.-mh);
+col*=1.-uWet*mix(.34,.55,pud);diffuseColor.rgb=col;rgh=.93;
+vec2 e=vec2(.06,0.);float n0=n2(p*7.),nr=smoothstep(40.,5.,ds);vec2 dn=vec2(n2((p+e)*7.)-n0,n2((p+e.yx)*7.)-n0)*nr;bump=vec3(-dn.x,0.,-dn.y)*.2*(1.-pud);
+if(uWet>.01){float nv=max(dot(gV,gN),0.),fr=.02+.98*pow(1.-nv,5.),film=uWet*.2*(1.-.75*max(o.x,max(o.y,o.z)))*(.65+.7*a)*(1.-pud);
+ vec3 N=normalize(gN+vec3(dn.x,0.,dn.y)*mix(.05,.012,pud));vec3 r=wetRefl(vWP,N,gV,mix(.06,.007,pud),(h12(floor(p*70.))-.5)*nr*(1.-pud));
+ diffuseColor.rgb*=1.-fr*pud*.8;add+=r*fr*(pud*.9+film);}`,
 });
 export const paveMat = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.85 }), 'pave', {
-  head: `uniform sampler2D uRefl;uniform vec2 uRes;${NEAR}`,
+  head: NEAR,
   body: `vec2 p=vWP.xz,w=fwidth(p);vec4 c=nearX(p.x);float u=abs(p.x-c.x)-c.y,v=abs(p.y)-${F(MAIN)},R=${F(CORNER)},ds=distance(cameraPosition,vWP);
 float kd=u<R&&v<R?R-length(R-vec2(u,v)):min(u,v);bool plaza=p.x>${F(PLAZA.x0)}&&p.x<${F(PLAZA.x1 + 9)}&&p.y<-26.5;bool alley=abs(p.x-(${F(ALLEY.x)}))<${F(ALLEY.w)}&&p.y<-27.;
 float zone=floor((p.x+600.)/43.);vec2 sz=plaza?vec2(1.2,1.2):alley?vec2(.3,.3):mod(zone,3.)<1.?vec2(.6,.3):mod(zone,3.)<2.?vec2(.4,.4):vec2(.3,.6);
@@ -182,9 +200,8 @@ float ln=0.,dt=0.;if(!plaza&&!alley){bool along=u>3.;float yl=abs(abs(p.y)-22.2)
 if(ln+dt>0.){col=vec3(.62,.43,.07)*(.8+.3*h12(floor(p/.3)));float s=smoothstep(14.,5.,ds);if(dt>0.){vec2 d=fract(p/.06)-.5;col*=1.+.35*s*(smoothstep(.36,.25,length(d))-.3);}else{float d=fract((ln>1.5?p.x:p.y)/.075);col*=1.+.35*s*(cx(d,.25,.75,.1)-.4);}col*=1.-.45*(1.-lod)*(1.-cx(fract(p.x/.3),.02,.98,w.x/.3)*cx(fract(p.y/.3),.02,.98,w.y/.3));}
 // 떨어진 은행잎
 if(ds<30.&&!plaza&&!alley&&v>0.&&v<7.){vec2 l=p*5.5,lg=floor(l);vec2 lo=vec2(h12(lg),h12(lg+7.))*.6+.2;float d=length((fract(l)-lo)*mix(vec2(1.,1.7),vec2(1.7,1.),h12(lg+2.)));float k=step(.8,h12(lg+11.)+.22*n2(p*.4))*(1.-smoothstep(.2,.26,d))*smoothstep(30.,18.,ds);col=mix(col,mix(vec3(.62,.42,.05),vec3(.42,.3,.06),h12(lg+5.)),k);}
-float pud=smoothstep(.56,.74,fbm2(p*.31+9.)),wet=uWet*mix(.3,.95,pud);diffuseColor.rgb=col*(1.-.48*uWet);rgh=mix(.85,.5,wet);
-if(gN.y<.5)diffuseColor.rgb=vec3(.42)*(.8+.3*h12(vec2(floor(p.x+p.y),1.)));
-else if(wet>.01){vec2 s=gl_FragCoord.xy/uRes+(vec2(h12(g),h12(g+5.))-.5)*.02*(1.-pud);float nv=max(gV.y,0.),fr=mix(.04,.55,pow(1.-nv,4.));vec3 r=vec3(0.);for(int i=-1;i<=1;i++)r+=texture2DLodEXT(uRefl,s+vec2(0.,float(i)*mix(.03,.008,pud)),mix(3.6,1.3,pud)).rgb*.33;add+=min(r,vec3(4.))*fr*wet*(1.-.5*jl);}`,
+// 보도는 빗물이 빠져 젖은 자국만 남는다. 아무것도 비치지 않는다
+diffuseColor.rgb=col*(1.-uWet*mix(.16,.42,smoothstep(.5,.66,fbm2(p*.31+9.))));rgh=.9;if(gN.y<.5)diffuseColor.rgb=vec3(.42)*(.8+.3*h12(vec2(floor(p.x+p.y),1.)));`,
 });
 
 /** 뒤에서 빛이 나오는 간판. 정점 색은 밝기로 쓴다 */
@@ -192,9 +209,17 @@ export const signMat = (map, alpha = false) => patch(std({ map, transparent: alp
 /** 은행잎 다발. 바람에 흔들리고 가로등 빛이 비쳐 든다 */
 export const leafMat = (map) => { const m = patch(std({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }), 'leaf', { vbody: 'vec3 w0=instanceMatrix[3].xyz;float wk=.004*max(0.,transformed.y);transformed.x+=sin(uTime*1.3+w0.x*.4+transformed.y*.6)*wk;transformed.z+=cos(uTime*1.1+w0.z*.4+transformed.x)*wk;', vhead: 'uniform float uTime;', body: 'add+=diffuseColor.rgb*cityLight(vWP,vec3(0,1,0))*.45+diffuseColor.rgb*uSkyLo*.12;' }); m.alphaToCoverage = true; return m; };
 
-// ── 거울 화면에만 나오는 간단한 재질 (층 1)
-const proxy = (attrs, vbody, frag, extra = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...S, uTime: U.uTime, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo, uSunDir: U.uSunDir, uSunCol: U.uSunCol, ...extra }, vertexShader: `varying vec3 vWP;${attrs}void main(){vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;${vbody}gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `varying vec3 vWP;${CITY}${attrs.replace(/attribute[^;]+;/g, '')}${frag}`, ...o });
+// ── 거울 화면에만 나오는 간단한 재질 (층 1). 알파는 '무언가 있다'는 뜻이고, 빈 곳은 바닥 쪽에서 하늘색으로 채운다
+const PV = 'varying vec3 vWP;varying vec3 vN;', INST = 'vec4 w=vec4(position,1.);vec3 nn=normal;\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;nn=mat3(instanceMatrix)*nn;\n#endif\nw=modelMatrix*w;vWP=w.xyz;vN=normalize(mat3(modelMatrix)*nn);';
+const proxy = (attrs, vbody, frag, extra = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...S, uTime: U.uTime, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo, uSunDir: U.uSunDir, uSunCol: U.uSunCol, ...extra }, vertexShader: `${PV}${attrs}void main(){${INST}${vbody}gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `${PV}${CITY}uniform vec3 uFogC;uniform float uFogD;${attrs.replace(/attribute[^;]+;/g, '')}
+vec3 amb(){vec3 n=normalize(vN);return uSkyLo*(.55+.3*n.y)+uSunCol*max(dot(n,uSunDir),0.)*.5*(1.-uLamp)+cityLight(vWP,n)*.8;}
+void put(vec3 c){float f=uFogD*distance(cameraPosition,vWP);gl_FragColor=vec4(mix(uFogC,c,exp(-f*f)),1.);}
+${frag}`, ...o });
 export const facadeProxy = () => proxy(FA + FAV, 'vF=uv;vA=aA;vB=aB;vC=aC;', `${FACADE}void main(){float st=vA.x,sd=vA.y;vec2 q=vF/vA.zw,c=floor(q),f=fract(q);vec4 R=winRect(st);float win=step(R.x,f.x)*step(f.x,R.z)*step(R.y,f.y)*step(f.y,R.w)*step(0.,vF.y)*step(st,5.5);vec2 rc=vec2(floor(c.x/bays(st)),c.y);
- vec3 o=win*roomLit(st,sd,vB.a,rc)*roomCol(st,sd,rc)*.6;if(st<5.5&&vF.y>0.)o+=accent(vF,c,f,st,sd,vC.x,vC.y,vec2(.1));gl_FragColor=vec4(o*uLamp+vB.rgb*.012+vB.rgb*cityLight(vWP,vec3(0.))*.3,1.);}`);
-export const shopProxy = (back) => proxy('varying vec2 vF;flat varying vec4 vA;attribute vec4 aA;', 'vF=uv;vA=aA;', 'uniform sampler2D uBack;void main(){float id=floor(vA.x+.5);gl_FragColor=vec4(texture2D(uBack,(vec2(mod(id,4.),3.-floor(id/4.))+clamp(vF/vec2(vA.z,3.6),.01,.99))/4.).rgb*uLamp,1.);}', { uBack: { value: back } });
-export const signProxy = (map) => proxy('varying vec2 vU;varying vec3 vK;attribute vec3 color;', 'vU=uv;vK=color;', 'uniform sampler2D uMap;void main(){vec4 t=texture2D(uMap,vU);if(t.a<.5)discard;gl_FragColor=vec4(t.rgb*vK*uLamp*.8,1.);}', { uMap: { value: map } });
+ vec3 o=win*roomLit(st,sd,vB.a,rc)*roomCol(st,sd,rc)*.6;if(st<5.5&&vF.y>0.)o+=accent(vF,c,f,st,sd,vC.x,vC.y,vec2(.1));put(o*uLamp+vB.rgb*(1.-win*.85)*amb());}`);
+export const shopProxy = (back) => proxy('varying vec2 vF;flat varying vec4 vA;attribute vec4 aA;', 'vF=uv;vA=aA;', 'uniform sampler2D uBack;void main(){float id=floor(vA.x+.5);put(texture2D(uBack,(vec2(mod(id,4.),3.-floor(id/4.))+clamp(vF/vec2(vA.z,3.6),.01,.99))/4.).rgb*(.15+.7*uLamp));}', { uBack: { value: back } });
+export const signProxy = (map) => proxy('varying vec2 vU;varying vec3 vK;attribute vec3 color;', 'vU=uv;vK=color;', 'uniform sampler2D uMap;void main(){vec4 t=texture2D(uMap,vU);if(t.a<.5)discard;put(t.rgb*(vK*(.06+.7*uLamp)+.7*amb()));}', { uMap: { value: map } });
+/** 가로등·신호등 기둥·나무줄기·자동차. 불빛과 가리는 윤곽이 함께 비쳐야 반사가 제자리로 보인다. car 면 후미등이 제동에 반응한다 */
+export const cityProxy = (car = false) => proxy(`varying vec3 vK;varying vec2 vPR;attribute vec3 color;${car ? 'attribute vec3 aTint;attribute float aBrake;varying float vBr;' : ''}`, `vPR=uv;vK=color;${car ? 'vBr=aBrake;if(min(color.r,min(color.g,color.b))>.995)vK=aTint;' : '\n#ifdef USE_INSTANCING_COLOR\nvK*=instanceColor;\n#endif\n'}`,
+  `void main(){float g=vPR.y;if(g>0.){float k=g>35.?${car ? '.35+uLamp*.75+vBr*3.2' : '1.'}:g>25.?.4+uLamp*5.:g>10.?g-10.:g*(.1+.9*uLamp);put(vK*k);}else put(vK*amb());}`);
+export const leafProxy = (map) => proxy('varying vec2 vU;varying vec3 vK;attribute vec3 color;', 'vU=uv;vK=color;\n#ifdef USE_INSTANCING_COLOR\nvK*=instanceColor;\n#endif\n', 'uniform sampler2D uMap;void main(){vec4 t=texture2D(uMap,vU);if(t.a<.42)discard;put(t.rgb*vK*(amb()+uSkyLo*.12));}', { uMap: { value: map } }, { side: THREE.DoubleSide });

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { rng } from '../../lib/util.js';
-import { box, cyl, fuse, M, rbox, sph, tube, V3 } from './geo.js';
+import { box, cyl, fuse, M, rbox, sph, tube, twin, V3 } from './geo.js';
 import { ginkgo } from './atlas.js';
 import { BLOCKS, CORNER, CROSS, END, EXITS, ground, hill, kerb, MAIN, PIT, pitRect, PLAZA, walkTop } from './layout.js';
 import { SHOW } from './screens.js';
-import { leafMat } from './shade.js';
+import { leafMat, leafProxy } from './shade.js';
 import { SIGNALS } from './signal.js';
 
 const E = Math.PI / 2, PL = PIT.run + PIT.land, L2 = '#00a84d';
@@ -48,9 +48,9 @@ function ginkgoTree(seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length).fill(1), 3)); return [fuse(wood), g];
 }
 export function plantTrees(site, spots) {
-  const { world, mats } = site, { r } = world, mat = leafMat(ginkgo(world)), kinds = [3, 8, 15].map(ginkgoTree), by = new Map(), c = new THREE.Color();
+  const { world, mats } = site, { r } = world, leaf = ginkgo(world), mat = leafMat(leaf), matP = leafProxy(leaf), kinds = [3, 8, 15].map(ginkgoTree), by = new Map(), c = new THREE.Color();
   spots.forEach(([x, z, s = r.range(0.85, 1.12), y = ground(x, z)], i) => { const k = `${i % 3}|${Math.floor((x + 600) / 200)}`; if (!by.has(k)) by.set(k, []); by.get(k).push([M(x, y, z, 0, r() * 6.28, 0, s), r.pick([0xffffff, 0xffe9b0, 0xf2f0c0, 0xffdca0, 0xd9e2a0])]); world.addCyl(x, z, 0.2, y + 7); });
-  for (const [k, l] of by) { const [w, f] = kinds[+k[0]]; for (const [g, m] of [[w, mats.city], [f, mat]]) { const o = new THREE.InstancedMesh(g, m, l.length); l.forEach(([mm, col], i) => { o.setMatrixAt(i, mm); o.setColorAt(i, m === mat ? c.set(col) : c.set(0xffffff)); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); world.scene.add(o); } }
+  for (const [k, l] of by) { const [w, f] = kinds[+k[0]]; for (const [g, m] of [[w, mats.city], [f, mat]]) { const o = new THREE.InstancedMesh(g, m, l.length); l.forEach(([mm, col], i) => { o.setMatrixAt(i, mm); o.setColorAt(i, m === mat ? c.set(col) : c.set(0xffffff)); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); world.scene.add(o, twin(o, m === mat ? matP : mats.cityP)); } }
 }
 
 // ── 되풀이되는 소품 틀
