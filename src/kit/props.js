@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V3, M, lerp, noise, gridGeo, sweep, tube, box, cyl, sph, alongPath } from '../lib/util.js';
-import { hanokRoof, snowSlab, firewood } from './houses.js';
+import { hanokRoof, snowSlab, firewood, flip, twoSided } from './houses.js';
 import * as T from '../lib/textures.js';
 
 // 모든 소품은 fn(world, { x, z, rot, ... }) 꼴이다. 높이는 지형에 맞춰지고 충돌·조명도 함께 등록된다.
@@ -31,7 +31,7 @@ export function stoneBridge(world, { x: x0, z: z0, rot = 0, y = 0 }) {
     const rail = Array.from({ length: 21 }, (_, i) => { const u = i / 10 - 1; return V3(s * 1.7, top(u * 0.97) + 0.56, u * L * 0.97); }); P(m.stone, sweep(rail, [[-0.07, 0], [-0.07, 0.13], [0.07, 0.13], [0.07, 0], [-0.07, 0]])); P(m.snow, sweep(rail, [[-0.085, 0.1], [-0.06, 0.2], [0, 0.23], [0.06, 0.2], [0.085, 0.1]]));
     wall(s * 1.75, 0, 0.12, L, 1.6, -2);
   }
-  P(m.stoneIn, gridGeo(12, 24, (a, b) => { const z = (b * 2 - 1) * 3; return [(a * 2 - 1) * 1.78, -1.7 + Math.sqrt(Math.max(0, 9 - z * z)) * 0.6, z]; }));
+  P(m.stoneIn, flip(gridGeo(12, 24, (a, b) => { const z = (b * 2 - 1) * 3; return [(a * 2 - 1) * 1.78, -1.7 + Math.sqrt(Math.max(0, 9 - z * z)) * 0.6, z]; })));
   P(m.snow, gridGeo(24, 60, (a, b) => { const x = (a * 2 - 1) * 1.6, u = b * 2 - 1, n = noise(x * 1.6 + 3, u * 9) * 0.6 + noise(x * 5, u * 30) * 0.4; return [x, top(u) + lerp(-0.05, 0.05, n) + 0.05 * Math.max(0, Math.abs(x) - 0.9), u * L]; }));
   world.floors.push((x, z) => { const dx = x - x0, dz = z - z0, c = Math.cos(rot), s = Math.sin(rot), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 1.75 && Math.abs(lz) < L ? y + top(lz / L) + 0.02 : -1e9; });
 }
@@ -90,7 +90,7 @@ export function powerLine(world, poles) {
   const { m, batch: B, r } = world;
   const line = (a, b, sag, rad = 0.012) => { const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12, q = a.clone().lerp(b, t); q.y -= sag * 4 * t * (1 - t); return q; }); B.add(m.rubber, tube(pts, rad, 4)); };
   poles.forEach(([x, z, a], i) => { const { o, P, post, lamp } = spot(world, x, z, a); P(m.conc, cyl(0.17, 0.11, 8.2, 12), M(0, -0.2, 0)); post(0, 0, 0.2, 9); for (const h of [7.3, 6.7]) { P(m.metal, box(1.7, 0.08, 0.08), M(0, h, 0, 0, Math.PI / 2)); for (const s of [-0.75, 0, 0.75]) P(m.paintIn, cyl(0.05, 0.035, 0.14, 8), M(0, h + 0.08, s), 0x6b3f2a); P(m.snow, rbox(0.1, 0.06, 1.68, 0.025), M(0, h + 0.07, 0)); } if (i % 3 === 1) { P(m.metal, cyl(0.26, 0.26, 0.75, 14), M(0, 5.6, -0.38)); P(m.snow, sph(0.26, 12, 6), M(0, 6.35, -0.38, 0, 0, 0, [1, 0.4, 1])); }
-    P(m.metal, tube([V3(0, 5.0, 0.1), V3(0, 5.5, 0.7), V3(0, 5.55, 1.5)], 0.035, 7)); P(m.metal, new THREE.ConeGeometry(0.27, 0.2, 16, 1, true), M(0, 5.5, 1.55), 0x5d7f78); P(m.snow, new THREE.SphereGeometry(0.24, 12, 5, 0, 7, 0, 1.3), M(0, 5.49, 1.55, 0, 0, 0, [1, 0.7, 1])); P(m.bulb, sph(0.085, 10, 8), M(0, 5.42, 1.55)); lamp(0, 5.3, 1.55, { i: 2.6, r: 1 });
+    P(m.metal, tube([V3(0, 5.0, 0.1), V3(0, 5.5, 0.7), V3(0, 5.55, 1.5)], 0.035, 7)); twoSided(P, m.metal, () => new THREE.ConeGeometry(0.27, 0.2, 16, 1, true), M(0, 5.5, 1.55), 0x5d7f78, 0xdfe4dc); P(m.snow, new THREE.SphereGeometry(0.24, 12, 5, 0, 7, 0, 1.3), M(0, 5.49, 1.55, 0, 0, 0, [1, 0.7, 1])); P(m.bulb, sph(0.085, 10, 8), M(0, 5.42, 1.55)); lamp(0, 5.3, 1.55, { i: 2.6, r: 1 });
     const n = poles[i + 1]; if (n) for (const h of [7.5, 6.9]) for (const s of [-0.75, 0, 0.75]) line(V3(0, h, s).applyMatrix4(o), V3(0, h, s).applyMatrix4(spot(world, ...n).o), 0.5 + r() * 0.12); });
   return poles.map(([x, z, a]) => V3(0, 7.46, 0.4).applyMatrix4(spot(world, x, z, a).o));
 }
@@ -102,12 +102,51 @@ export function polesAlong(path, { every = 23, start = 12, offset = 3.4, side = 
   });
 }
 
+/** 옆모습(z, y)을 폭만큼 밀어 만든 차체. 위로 갈수록 slim 만큼 좁아지고 모서리는 둥글다 */
+function shell(side, w, { bevel = 0.045, slim = 0, from = 1.1 } = {}) {
+  const s = new THREE.Shape(); side.forEach(([z, y, r], i) => (i ? (r ? s.absarc(z, y, r, r > 0 ? 0 : 0, Math.PI, false) : s.lineTo(z, y)) : s.moveTo(z, y))); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 18, steps: 1 }); g.translate(0, 0, -w / 2 + bevel); g.rotateY(-Math.PI / 2); // (z, y, x) -> 앞이 +z
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - slim * Math.max(0, p.getY(i) - from))); g.computeVertexNormals(); return g;
+}
+/** 바퀴. 옆으로 누운 회전체라 어느 쪽에서 봐도 막혀 있다 */
+function wheel(P, m, x, y, z, R = 0.33, w = 0.2) {
+  const s = Math.sign(x), lay = (pts, seg = 28) => { const g = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg); g.rotateZ(s > 0 ? -Math.PI / 2 : Math.PI / 2); return g; }; // 바깥이 +y
+  P(m.rubber, lay([[0, -w / 2], [R * 0.62, -w / 2], [R * 0.93, -w * 0.46], [R, -w * 0.3], [R, w * 0.3], [R * 0.93, w * 0.46], [R * 0.66, w / 2], [R * 0.63, w * 0.36]]), M(x, y, z)); P(m.metal, lay([[R * 0.65, w * 0.4], [R * 0.6, w * 0.44], [R * 0.52, w * 0.2], [R * 0.3, w * 0.14], [R * 0.26, w * 0.36], [R * 0.12, w * 0.42], [0, w * 0.42]]), M(x, y, z), 0xd9dcde);
+  for (let i = 0; i < 6; i++) { const a = i * 1.0472; P(m.dark, cyl(R * 0.055, R * 0.055, 0.012, 8), M(x + s * w * 0.16, y + Math.cos(a) * R * 0.42, z + Math.sin(a) * R * 0.42, 0, 0, -s * Math.PI / 2)); }
+}
 /** 1톤 트럭 */
 export function truck(world, { x: x0, z: z0, rot = 0, color = 0x3568a8, plate = '눈골 81' }) {
-  const { m, batch: B } = world, { o, P, wall } = spot(world, x0, z0, rot), blue = color; for (const [x, z] of [[-0.72, 1.45], [0.72, 1.45], [-0.72, -1.25], [0.72, -1.25]]) { const g = new THREE.CylinderGeometry(0.33, 0.33, 0.22, 20); g.rotateZ(Math.PI / 2); P(m.rubber, g, M(x, 0.33, z)); const q = new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12); q.rotateZ(Math.PI / 2); P(m.metal, q, M(x, 0.33, z), 0xffffff); }
-  P(m.dark, box(1.1, 0.2, 4.4), M(0, 0.4, 0)); P(m.paint, rbox(1.68, 0.8, 1.55, 0.1), M(0, 0.45, 1.5), blue); const g = rbox(1.58, 0.82, 1.35, 0.1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.4 && p.getZ(i) > 0) p.setZ(i, p.getZ(i) - 0.38); g.computeVertexNormals(); P(m.paint, g, M(0, 1.16, 1.42), blue);
-  P(m.glass, box(1.4, 0.62, 0.03), M(0, 1.24, 2.0, -0.42)); for (const s of [-1, 1]) { P(m.glass, box(0.03, 0.45, 0.72), M(s * 0.79, 1.32, 1.3)); P(m.paintIn, rbox(0.3, 0.17, 0.06, 0.03), M(s * 0.58, 0.72, 2.27), 0xf4f1e2); P(m.paint, rbox(0.1, 0.26, 0.17, 0.04), M(s * 0.98, 1.3, 1.95), 0x22242a); P(m.paint, box(0.05, 0.38, 2.75), M(s * 0.83, 0.85, -0.75), blue); P(m.paintIn, box(0.22, 0.12, 0.03), M(s * 0.62, 0.62, -2.15), 0xa3201a); }
-  P(m.dark, box(1.0, 0.13, 0.04), M(0, 0.72, 2.275)); P(m.paint, box(1.7, 0.16, 0.12), M(0, 0.42, 2.27), 0xd7dadb); P(m.paint, box(1.66, 0.07, 2.75), M(0, 0.8, -0.75), 0x7f8890); for (const z of [0.62, -2.1]) P(m.paint, box(1.66, 0.38, 0.05), M(0, 0.85, z), blue); snowSlab(B, m, o.clone().multiply(M(0, 0.86, -0.75)), 1.6, 2.65, 0.24); snowSlab(B, m, o.clone().multiply(M(0, 1.97, 1.2)), 1.5, 0.95, 0.2); snowSlab(B, m, o.clone().multiply(M(0, 1.24, 2.16)), 1.5, 0.16, 0.06); board(B, T.sign([plate], { w: 256, h: 64, size: 44, bg: '#e9efe6', fg: '#1d3b2a' }), 0.42, 0.11, o.clone().multiply(M(0, 0.5, 2.34)), 0.02); wall(0, 0, 0.88, 2.25, 2.1);
+  const { m, batch: B } = world, ZF = 1.42, ZR = -1.3, cr = Math.cos(rot), sr = Math.sin(rot), low = Math.min(...[[-0.7, ZF], [0.7, ZF], [-0.7, ZR], [0.7, ZR]].map(([a, b]) => world.height(x0 + a * cr + b * sr, z0 - a * sr + b * cr))), S = spot(world, x0, z0, rot, low - 0.02), { o, P, wall } = S, dk = 0x1d1f23, bz = -0.84, BL = 3.0;
+  for (const s of [-1, 1]) { wheel(P, m, s * 0.72, 0.33, ZF); wheel(P, m, s * 0.72, 0.33, ZR); }
+  // 차대: 세로보, 가로보, 차축, 바닥판
+  for (const s of [-1, 1]) P(m.paintIn, box(0.09, 0.17, 4.3), M(s * 0.36, 0.52, -0.16), dk); for (const z of [-2.2, -1.75, -0.8, -0.2, 0.4]) P(m.paintIn, box(0.8, 0.1, 0.08), M(0, 0.55, z), dk); P(m.dark, box(0.66, 0.03, 4.2), M(0, 0.6, -0.16)); P(m.dark, box(1.1, 0.42, 1.5), M(0, 0.36, 1.42)); P(m.dark, box(0.34, 0.26, 0.8), M(0, 0.34, 0.45));
+  for (const z of [ZF, ZR]) { const g = new THREE.CylinderGeometry(0.05, 0.05, 1.3, 12); g.rotateZ(Math.PI / 2); P(m.paintIn, g, M(0, 0.33, z), dk); } P(m.paintIn, sph(0.15, 14, 10), M(0, 0.33, ZR), dk); { const g = new THREE.CylinderGeometry(0.035, 0.035, 1.6, 10); g.rotateX(Math.PI / 2); P(m.paintIn, g, M(0, 0.4, -0.45, 0.06), 0x3a3d42); } P(m.metal, tube([V3(0.2, 0.42, 0.2), V3(0.22, 0.42, -0.9), V3(0.3, 0.5, -1.3), V3(0.32, 0.42, -2.2)], 0.028, 8), null, 0x6a6660);
+  for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) P(m.paintIn, box(0.06, 0.018, 0.9 - Math.abs(k) * 0.12), M(s * 0.42, 0.42 + k * 0.02, ZR), 0x2a2c30); P(m.paint, rbox(0.34, 0.27, 0.72, 0.05), M(0.6, 0.42, -0.28), 0x3b3f45); P(m.paint, rbox(0.3, 0.26, 0.42, 0.03), M(-0.6, 0.43, -0.12), 0x2c2f34); P(m.paint, rbox(0.3, 0.2, 0.3, 0.03), M(-0.6, 0.47, -0.56), 0x55585d);
+  { const g = new THREE.TorusGeometry(0.22, 0.085, 10, 24); g.rotateX(Math.PI / 2); P(m.rubber, g, M(0, 0.44, -1.86)); P(m.paintIn, cyl(0.17, 0.17, 0.06, 18), M(0, 0.41, -1.86), 0x6d7176); }
+  // 운전석: 앞바퀴 자리를 파낸 옆모습
+  const cab = shell([[0.7, 0.44], [0.72, 1.86], [0.82, 1.93], [1.5, 1.95], [1.62, 1.91], [2.1, 1.2], [2.2, 1.0], [2.23, 0.6], [2.2, 0.44], [ZF + 0.42, 0.44], [ZF, 0.44, 0.42], [ZF - 0.42, 0.44]], 1.66, { slim: 0.12 }); P(m.paint, cab, null, color); const half = (y) => 0.83 * (1 - 0.12 * Math.max(0, y - 1.1));
+  const pane = (pts, mat, c, d = 0.008) => { const g = new THREE.BufferGeometry(), n = pts.length, v = V3(...pts[1]).sub(V3(...pts[0])).cross(V3(...pts[2]).sub(V3(...pts[0]))).normalize(), p = pts.map((q) => V3(...q).addScaledVector(v, d)); g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap((q) => q.toArray()), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.flatMap(() => v.toArray()), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap(() => [0, 0]), 2)); g.setIndex(Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat()); P(mat, g, null, c); };
+  const ws = (y, k) => { const t = (y - 1.2) / 0.71; return [k * (half(y) - 0.075), y, 2.1 - 0.48 * t]; }, wsO = (y, k) => { const q = ws(y, k); q[0] += k * 0.03; return q; }; pane([wsO(1.235, -1), wsO(1.235, 1), wsO(1.875, 1), wsO(1.875, -1)], m.rubber, 0x111214, 0.006); pane([ws(1.265, -1), ws(1.265, 1), ws(1.845, 1), ws(1.845, -1)], m.glass, null, 0.012);
+  for (const s of [-1, 1]) {
+    const at = (z, y, d = 0) => [s * (half(y) + d), y, z], poly = (q) => (s > 0 ? q : q.reverse()), W = (k) => poly([at(2.0 - k, 1.24 + k), at(1.6 - k * 0.7, 1.84 - k), at(0.86 + k, 1.84 - k), at(0.86 + k, 1.24 + k)]); pane(W(0).reverse(), m.rubber, 0x111214, 0.003); pane(W(0.03).reverse(), m.glass, null, 0.008);
+    P(m.rubber, box(0.012, 0.6, 0.035), M(s * half(1.5), 1.24, 1.66, 0, 0, s * 0.099)); for (const [z, y, h, d] of [[0.8, 0.62, 1.22, 0.008], [1.93, 0.98, 0.26, 0.008]]) P(m.dark, box(0.012, h, d), M(s * (half(y + h / 2) - 0.002), y, z, 0, 0, h > 1 ? s * 0.05 : 0)); P(m.dark, box(0.01, 0.008, 1.12), M(s * 0.8285, 0.98, 1.37)); P(m.paintIn, rbox(0.02, 0.035, 0.15, 0.008), M(s * 0.838, 1.08, 0.95), 0x202226);
+    { const g = new THREE.TorusGeometry(0.425, 0.028, 8, 20, Math.PI); g.rotateY(Math.PI / 2); P(m.rubber, g, M(s * 0.815, 0.44, ZF), dk); } P(m.paintIn, box(0.14, 0.03, 0.3), M(s * 0.78, 0.4, 0.86), dk);
+    // 거울, 등, 흙받기
+    P(m.rubber, tube([V3(s * 0.78, 1.72, 1.7), V3(s * 0.92, 1.68, 1.84), V3(s * 0.96, 1.52, 1.86)], 0.011, 6)); P(m.rubber, rbox(0.13, 0.25, 0.045, 0.02), M(s * 0.95, 1.33, 1.87, 0, s * 0.12)); P(m.metal, box(0.1, 0.21, 0.004), M(s * 0.947, 1.35, 1.845, 0, s * 0.12), 0xcfe0ea);
+    P(m.paintIn, rbox(0.33, 0.19, 0.06, 0.03), M(s * 0.6, 0.74, 2.2), 0x24272b); P(m.metal, rbox(0.23, 0.145, 0.05, 0.03), M(s * 0.565, 0.763, 2.215), 0xf4f2e6); P(m.paintIn, rbox(0.07, 0.145, 0.05, 0.02), M(s * 0.725, 0.763, 2.212), 0xd8791f); P(m.dark, box(0.27, 0.3, 0.012), M(s * 0.7, 0.2, ZR - 0.46));
+    { const g = new THREE.CylinderGeometry(0.42, 0.42, 0.28, 20, 1, true, -1.25, 2.5); g.rotateZ(Math.PI / 2); g.rotateX(-Math.PI / 2); const q = g.clone(); P(m.rubber, g, M(s * 0.71, 0.33, ZR), dk); P(m.rubber, flip(q), M(s * 0.71, 0.33, ZR), dk); }
+    P(m.paintIn, box(0.03, 0.05, 1.05), M(s * 0.8, 0.5, -0.25), 0x8b9096); P(m.paintIn, box(0.03, 0.05, 1.05), M(s * 0.8, 0.34, -0.25), 0x8b9096); for (const z of [-0.7, 0.2]) P(m.paintIn, box(0.03, 0.42, 0.04), M(s * 0.785, 0.34, z), 0x8b9096);
+    P(m.paintIn, rbox(0.3, 0.11, 0.05, 0.02), M(s * 0.6, 0.58, bz - BL / 2 - 0.02), 0x2a2c30); for (const [k, c] of [[0.09, 0xa3201a], [0, 0xd8791f], [-0.09, 0xe8e4d8]]) P(m.paintIn, box(0.08, 0.075, 0.03), M(s * (0.6 + k), 0.597, bz - BL / 2 - 0.035), c);
+  }
+  // 앞 얼굴: 그릴, 범퍼, 와이퍼
+  P(m.dark, rbox(0.78, 0.15, 0.05, 0.02), M(0, 0.75, 2.208)); for (let i = 0; i < 3; i++) P(m.metal, box(0.74, 0.012, 0.012), M(0, 0.785 + i * 0.04, 2.262), 0x9aa0a6); P(m.paint, rbox(1.7, 0.24, 0.16, 0.05), M(0, 0.37, 2.2), 0xc9cdd0); P(m.dark, rbox(0.9, 0.09, 0.03, 0.01), M(0, 0.41, 2.277)); for (const k of [-0.38, 0.22]) P(m.rubber, tube([V3(k, 1.23, 2.1), V3(k + 0.2, 1.32, 2.045), V3(k + 0.42, 1.36, 2.02)], 0.009, 5)); board(B, T.sign([plate], { w: 256, h: 64, size: 44, bg: '#e9efe6', fg: '#1d3b2a' }), 0.42, 0.11, o.clone().multiply(M(0, 0.55, 2.29)), 0.02);
+  // 짐칸: 바닥, 뒷벽 틀, 여닫는 옆판
+  P(m.paint, box(1.72, 0.09, BL), M(0, 0.77, bz), 0x5f676f); for (let i = 0; i < 6; i++) P(m.paintIn, box(1.5, 0.07, 0.07), M(0, 0.705, bz - 1.3 + i * 0.5), dk); const slab = (w, at, n) => { P(m.paint, box(w, 0.36, 0.04), at, color); for (let i = 0; i <= n; i++) P(m.paint, box(0.05, 0.32, 0.022), at.clone().multiply(M(-w / 2 + 0.06 + (i * (w - 0.12)) / n, 0.02, 0.028)), color); for (const y of [0, 0.32]) P(m.paint, box(w, 0.045, 0.024), at.clone().multiply(M(0, y, 0.028)), color); };
+  for (const s of [-1, 1]) { slab(BL - 0.02, M(s * 0.85, 0.84, bz, 0, s * Math.PI / 2), 7); for (const z of [-0.95, 0, 0.95]) P(m.metal, box(0.03, 0.07, 0.05), M(s * 0.9, 0.8, bz + z), 0x44484d); } slab(1.74, M(0, 0.84, bz - BL / 2 + 0.01, 0, Math.PI), 4); P(m.paint, box(1.74, 0.38, 0.04), M(0, 0.84, bz + BL / 2 - 0.01), color);
+  for (const x of [-0.8, -0.27, 0.27, 0.8]) P(m.paint, box(0.04, 0.78, 0.04), M(x, 1.2, bz + BL / 2 - 0.01), color); for (const y of [1.45, 1.69, 1.94]) P(m.paint, box(1.64, 0.04, 0.04), M(0, y, bz + BL / 2 - 0.01), color);
+  board(B, T.sign([plate], { w: 256, h: 64, size: 44, bg: '#e9efe6', fg: '#1d3b2a' }), 0.42, 0.11, o.clone().multiply(M(0, 0.66, bz - BL / 2 - 0.03, 0, Math.PI)), 0.02);
+  snowSlab(B, m, o.clone().multiply(M(0, 0.86, bz)), 1.66, BL - 0.06, 0.2); snowSlab(B, m, o.clone().multiply(M(0, 1.945, 1.17)), 1.42, 0.86, 0.17); snowSlab(B, m, o.clone().multiply(M(0, 1.17, 2.125, 0.35)), 1.4, 0.1, 0.04);
+  wall(0, 1.45, 0.86, 0.85, 1.95); wall(0, bz, 0.9, BL / 2 + 0.05, 1.18);
 }
 
 /** 비닐하우스. length: 정수 m, 길이 방향은 local x */
@@ -118,7 +157,7 @@ export function greenhouse(world, { x, z, rot = 0, length = 14, seed = 1 }) {
 
 /** 드럼통 모닥불과 통나무 의자. logs: 의자를 둘 방향(라디안) */
 export function campfire(world, { x, z, logs = [0.6, 2.4, 4.3] }) {
-  const { m } = world, { y, P, post } = spot(world, x, z); P(m.metal, new THREE.CylinderGeometry(0.31, 0.3, 0.8, 20, 1, true), M(0, 0.4, 0), 0x6b4a38); for (const h of [0.05, 0.3, 0.55, 0.8]) P(m.metal, new THREE.TorusGeometry(0.31, 0.014, 6, 22), M(0, h, 0, Math.PI / 2), 0x5a3d2e); P(m.dark, new THREE.CircleGeometry(0.3, 18), M(0, 0.55, 0, -Math.PI / 2)); for (let i = 0; i < 6; i++) P(m.woodIn, cyl(0.05, 0.04, 0.75, 7), M(Math.cos(i) * 0.12, 0.45, Math.sin(i) * 0.12, Math.sin(i * 2.1) * 0.3, i, Math.cos(i * 1.7) * 0.3), 0x4a3426); post(0, 0, 0.36, 1.1); world.fires.push(V3(x, y + 0.95, z));
+  const { m } = world, { y, P, post } = spot(world, x, z); twoSided(P, m.metal, () => new THREE.CylinderGeometry(0.31, 0.3, 0.8, 20, 1, true), M(0, 0.4, 0), 0x6b4a38, 0x2c211b); for (const h of [0.05, 0.3, 0.55, 0.8]) P(m.metal, new THREE.TorusGeometry(0.31, 0.014, 6, 22), M(0, h, 0, Math.PI / 2), 0x5a3d2e); P(m.dark, new THREE.CircleGeometry(0.3, 18), M(0, 0.55, 0, -Math.PI / 2)); for (let i = 0; i < 6; i++) P(m.woodIn, cyl(0.05, 0.04, 0.75, 7), M(Math.cos(i) * 0.12, 0.45, Math.sin(i) * 0.12, Math.sin(i * 2.1) * 0.3, i, Math.cos(i * 1.7) * 0.3), 0x4a3426); post(0, 0, 0.36, 1.1); world.fires.push(V3(x, y + 0.95, z));
   for (const a of logs) { const X = x + Math.cos(a) * 1.9, Z = z + Math.sin(a) * 1.9, q = spot(world, X, Z, -a); const g = new THREE.CylinderGeometry(0.2, 0.22, 1.5, 12); g.rotateX(Math.PI / 2); q.P(m.wood, g, M(0, 0.2, 0)); for (const s of [-1, 1]) q.P(m.paleIn, new THREE.CircleGeometry(0.19, 12), M(0, 0.2, s * 0.752, 0, s > 0 ? 0 : Math.PI), 0xe3c69a); q.wall(0, 0, 0.2, 0.75, 0.42); }
 }
 /** 장작더미 */
@@ -140,7 +179,7 @@ export function well(world, { x, z, rot = 0 }) {
 export function lampPost(world, { x, z, rot = 0 }) {
   const { m } = world, { P, post, lamp } = spot(world, x, z, rot);
   P(m.wood, cyl(0.08, 0.065, 3.1, 9), M(0, -0.2, 0), 0xa58362); P(m.wood, box(0.07, 0.07, 0.75), M(0, 2.7, 0.3), 0xa58362); P(m.wood, tube([V3(0, 2.3, 0.05), V3(0, 2.55, 0.3), V3(0, 2.7, 0.5)], 0.025, 5), null, 0xa58362); P(m.snow, rbox(0.13, 0.08, 0.7, 0.03), M(0, 2.76, 0.3));
-  P(m.metal, cyl(0.012, 0.012, 0.14, 5), M(0, 2.56, 0.58)); P(m.metal, new THREE.ConeGeometry(0.17, 0.14, 14, 1, true), M(0, 2.52, 0.58), 0x4b4f55); P(m.snow, new THREE.SphereGeometry(0.15, 12, 5, 0, 7, 0, 1.3), M(0, 2.5, 0.58, 0, 0, 0, [1, 0.65, 1])); P(m.bulb, sph(0.06, 10, 8), M(0, 2.43, 0.58));
+  P(m.metal, cyl(0.012, 0.012, 0.14, 5), M(0, 2.56, 0.58)); twoSided(P, m.metal, () => new THREE.ConeGeometry(0.17, 0.14, 14, 1, true), M(0, 2.52, 0.58), 0x4b4f55, 0xdfe0d8); P(m.snow, new THREE.SphereGeometry(0.15, 12, 5, 0, 7, 0, 1.3), M(0, 2.5, 0.58, 0, 0, 0, [1, 0.65, 1])); P(m.bulb, sph(0.06, 10, 8), M(0, 2.43, 0.58));
   post(0, 0, 0.1, 3); lamp(0, 2.38, 0.58, { i: 1.7, r: 0.8 });
 }
 /** 물가로 뻗은 나무 잔교. 시작점에서 local +z 로 length 만큼. y: 상판 높이 */
