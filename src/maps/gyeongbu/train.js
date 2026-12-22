@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Batch, M, V3, box, clamp, cyl, rng, sph, ss, tube } from '../../lib/util.js';
+import { Batch, M, V3, clamp, cyl, rng, sph, ss, tube } from '../../lib/util.js';
 import { CAR, CARS, LEN } from './layout.js';
 import { Display, R, cabinMats } from './cabin.js';
+import { box, keep } from './models.js';
 
 const HI = Math.PI / 2, { W, H } = CAR, END = CAR.L / 2, PART = END - CAR.vest, PITCH = 0.98, ROW0 = -7.35, WIN = Array.from({ length: 8 }, (_, k) => -6.86 + k * 1.96), WY0 = 0.74, WY1 = 1.68, WW = 0.8;
 const COL = { wall: 0xeae4d6, low: 0xd8d0c0, ceil: 0xf4f1e8, trim: 0x8e9490, dark: 0x3a4042, shell: 0x9aa09c, cloth: 0xf6f3ea, rubber: 0x26292b }, SEAT = [0x2f8a86, 0x8a5a3c, 0x5a6fa8];
 const HIP = 0.04, LANE = 0.33; // 좌석 한가운데에서 엉덩이가 놓이는 자리까지. 등이 등받이에 닿는다. LANE: 앞자리와의 사이로 드나드는 길
 const ANY = { userData: {} }; // 형상만 합칠 때 쓰는 빈 재질
-const rb = (w, h, d, r = 0.03, s = 2) => new RoundedBoxGeometry(w, h, d, s, Math.min(r, w / 2, h / 2, d / 2));
+const rb = (w, h, d, r = 0.03, s = 2) => keep(`${w}|${h}|${d}|${r}|${s}|r`, () => new RoundedBoxGeometry(w, h, d, s, Math.min(r, w / 2, h / 2, d / 2)));
 /** 미터 단위 uv */
-function meter(g) { const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); uv[i * 2] = ax > ay && ax > az ? p.getZ(i) : p.getX(i); uv[i * 2 + 1] = ay > ax && ay > az ? p.getZ(i) : p.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
+function meter(g) { if (g.userData.meter) return g; g.userData.meter = true; const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); uv[i * 2] = ax > ay && ax > az ? p.getZ(i) : p.getX(i); uv[i * 2 + 1] = ay > ax && ay > az ? p.getZ(i) : p.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
 const rrect = (s, x, y, w, h, r) => { s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -HI, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, HI); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, HI, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5); return s; };
 function plate(key, w, h) { const g = new THREE.PlaneGeometry(w, h), r = R.get(key), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, r[0] + uv.getX(i) * r[2], r[1] + uv.getY(i) * r[3]); return g; }
 
@@ -160,7 +161,7 @@ export class Train {
   instances() {
     const { m, world } = this, S = this.seatAt, mk = (g, mat, n, cast = true) => { if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const o = new THREE.InstancedMesh(g, mat, n); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; world.scene.add(o); return o; }, _c = new THREE.Color(); this.seatF = mk(this.fg, m.fabric, S.length); this.seatP = mk(this.pg, m.paint, S.length); S.forEach((q, i) => { this.seatF.setColorAt(i, _c.set(q.c)); this.seatP.setColorAt(i, _c.set(0xffffff)); }); this.turn(0);
     const lamp = new Batch(), strap = new Batch(), out = (b) => { const g = new THREE.Group(); b.build(g); return g.children[0].geometry; }; lamp.add(ANY, cyl(0.004, 0.004, 0.34, 5), M(0, -0.34, 0), 0x2a2c2e).add(ANY, new THREE.CylinderGeometry(0.035, 0.12, 0.13, 20, 1, true), M(0, -0.4, 0), 0xc2703a).add(ANY, sph(0.042, 12, 8), M(0, -0.44, 0), 0xfff4dc); strap.add(ANY, box(0.028, 0.2, 0.004, true), M(0, -0.1, 0), 0x5a6462).add(ANY, new THREE.TorusGeometry(0.062, 0.011, 8, 22), M(0, -0.255, 0), 0xf2efe4); const A = this.sway.filter((q) => q.kind === 0), B = this.sway.filter((q) => q.kind === 1); this.swA = [mk(out(lamp), m.cloth, A.length), A]; this.swB = [mk(out(strap), m.paint, B.length), B]; world.own(this.swA[0].geometry); world.own(this.swB[0].geometry);
-    const dot = box(0.016, 0.016, 0.006, true); dot.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dot.attributes.position.count * 3).fill(1), 3)); this.dotM = mk(dot, m.glow, this.dots.length, false); this.dots.forEach((_, i) => this.dotM.setColorAt(i, _c.setRGB(3.2, 0.7, 0.2)));
+    const dot = box(0.016, 0.016, 0.006, true).clone(); dot.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dot.attributes.position.count * 3).fill(1), 3)); this.dotM = mk(dot, m.glow, this.dots.length, false); this.dots.forEach((_, i) => this.dotM.setColorAt(i, _c.setRGB(3.2, 0.7, 0.2)));
   }
   /** 0 이면 부산 쪽, 1 이면 서울 쪽을 본다 */
   turn(k, player) {

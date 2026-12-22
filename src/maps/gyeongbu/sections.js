@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { M, V3, box, cyl, lerp, noise } from '../../lib/util.js';
+import { M, V3, cyl, lerp, noise } from '../../lib/util.js';
 import { BED, BRIDGES, HALTS, LEN, NAK, PAD, RAIL, SEA, STOPS, TRACK2, bedL, bedR, ground, inTunnel, lowland, water, wood } from './layout.js';
+import { box } from './models.js';
 import { SIGN, TX } from './textures.js';
 import { cable } from './rail.js';
 

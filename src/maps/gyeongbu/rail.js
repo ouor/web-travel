@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { M, V3, box, cyl, lerp, ss } from '../../lib/util.js';
+import { M, V3, cyl, lerp, ss } from '../../lib/util.js';
 import { BED, BRIDGES, LEN, PAD, PASSING, RAIL, STOPS, TRACK2, TUNNELS, ground, inTunnel } from './layout.js';
-import { Geo } from './models.js';
+import { Floats, Geo, box } from './models.js';
 import { TX } from './textures.js';
 
 const HI = Math.PI / 2;
@@ -17,23 +17,23 @@ const trackX = (t, s) => (t.from === undefined ? t.x : lerp(t.from, t.x, (t.s0 <
 export function buildRails(L) {
   // 자갈 도상과 침목은 한 장의 띠, 레일은 가는 상자
   for (const t of TRACKS) for (let s = t.s0; s < t.s1; s += 10) {
-    const ch = L.chunk(s + 5), R = (ch.rails ??= { p: [], n: [], u: [], c: [] }), z0 = -(s - ch.s0), z1 = z0 - 10, x0 = trackX(t, s), x1 = trackX(t, s + 10), q = (pts, n, uv, k) => { for (const i of [0, 1, 2, 0, 2, 3]) { R.p.push(...pts[i]); R.n.push(...n); R.u.push(...uv[i]); R.c.push(k, k, k); } }, v0 = s / 4.8 % 1, v1 = v0 + 10 / 4.8, top = RAIL - 0.17, bot = BED - 0.06;
+    const ch = L.chunk(s + 5), R = (ch.rails ??= { p: new Floats(), n: new Floats(), u: new Floats(), c: new Floats() }), z0 = -(s - ch.s0), z1 = z0 - 10, x0 = trackX(t, s), x1 = trackX(t, s + 10), q = (pts, n, uv, k) => { for (const i of [0, 1, 2, 0, 2, 3]) { R.p.push(...pts[i]); R.n.push(...n); R.u.push(...uv[i]); R.c.push(k, k, k); } }, v0 = s / 4.8 % 1, v1 = v0 + 10 / 4.8, top = RAIL - 0.17, bot = BED - 0.06;
     const P = (a, y0, b, y1, u0, u1, n, k = 1) => q([[x0 + a, y0, z0], [x0 + b, y1, z0], [x1 + b, y1, z1], [x1 + a, y0, z1]], n, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], k); P(-1.55, top, 1.55, top, 0.14, 0.86, [0, 1, 0]); P(-2.35, bot, -1.55, top, 0, 0.14, [-0.6, 0.8, 0], 0.92); P(1.55, top, 2.35, bot, 0.86, 1, [0.6, 0.8, 0], 0.92);
     const G = L.geo(s + 5); for (const side of [-0.75, 0.75]) { const a = Math.atan2(x1 - x0, 10); const len = 10 / Math.cos(a) + 0.02; G.add(box(0.07, 0.03, len, true), M((x0 + x1) / 2 + side, RAIL - 0.015, (z0 + z1) / 2, 0, -a), 0xc9cdd0); G.add(box(0.045, 0.14, len, true), M((x0 + x1) / 2 + side, RAIL - 0.09, (z0 + z1) / 2, 0, -a), 0x6e4a36); }
   }
 }
-const seg = (W, z, a, b, w) => { const A = [a[0], a[1], z(a[2])], B = [b[0], b[1], z(b[2])]; for (const [e, s] of [[-1, 1], [-1, -1], [1, 1], [-1, -1], [1, -1], [1, 1]]) { W.a.push(...A); W.b.push(...B); W.e.push(e, e * s * w * 1); } };
+const wires = () => ({ a: new Floats(), b: new Floats(), e: new Floats() }), seg = (W, z, a, b, w) => { const A = [a[0], a[1], z(a[2])], B = [b[0], b[1], z(b[2])]; for (const [e, s] of [[-1, 1], [-1, -1], [1, 1], [-1, -1], [1, -1], [1, 1]]) { W.a.push(...A); W.b.push(...B); W.e.push(e, e * s * w * 1); } };
 export function buildCatenary(L) {
   const wide = (s) => STOPS.some((p) => Math.abs(p.s - s) < 260) || s < 700 || (s > 2330 && s < 2700);
   for (let s = -PAD; s < LEN + PAD; s += 50) {
-    const ch = L.chunk(s + 1), W = (ch.wire ??= { a: [], b: [], e: [] }), z = (q) => -(q - ch.s0), tun = inTunnel(s, -2), tn = inTunnel(s + 50, -2) || tun, big = wide(s);
+    const ch = L.chunk(s + 1), W = (ch.wire ??= wires()), z = (q) => -(q - ch.s0), tun = inTunnel(s, -2), tn = inTunnel(s + 50, -2) || tun, big = wide(s);
     if (!tun) { const br = BRIDGES.find((b) => s > b.a + 6 && s < b.b - 6); if (big && !(s < -200 && s > -420)) { L.put('gantry', -9.9, s, { y: BED }); L.put('gantry', 9.9 - 1, s, { y: BED }); const G = L.geo(s); for (const y of [7.5, 8.3]) G.add(box(19, 0.1, 0.1), L.at(s, -0.5, BED + y, 0), 0x8d9696); for (let i = 0; i < 16; i++) G.add(box(0.05, 1.42, 0.05, true), L.at(s, -9.4 + i * 1.19, BED + 7.95, 0, 1, 0, i % 2 ? 0.95 : -0.95), 0x8d9696); for (const x of [0, TRACK2]) G.add(box(0.06, 1.7, 0.06), L.at(s, x, BED + 5.9, 0), 0x9aa2a2); } else if (!br || br.truss !== 'over') { L.put('mast', -2.9, s, { y: BED - (br ? 0.6 : 0) }); L.put('mast', TRACK2 + 2.9, s, { y: BED - (br ? 0.6 : 0), rot: Math.PI }); } }
     for (const [x, sg] of [[0, 1], [TRACK2, -1]]) { const st = ((s / 50) & 1 ? 0.18 : -0.18) * sg, c = RAIL + 5.15; seg(W, z, [x + st, c, s], [x - st, c, s + 50], 0.013); if (tn) continue; const Y = (u) => c + 0.42 + 0.95 * (2 * u - 1) ** 2, X = (u) => x + lerp(st, -st, u); for (let i = 0; i < 8; i++) seg(W, z, [X(i / 8), Y(i / 8), s + i * 6.25], [X((i + 1) / 8), Y((i + 1) / 8), s + (i + 1) * 6.25], 0.012); for (let i = 1; i < 8; i++) seg(W, z, [X(i / 8), c, s + i * 6.25], [X(i / 8), Y(i / 8), s + i * 6.25], 0.006);
       if (!big) { const fx = x === 0 ? -4.1 : TRACK2 + 4.1, F = (u) => BED + 7.55 - 1.1 * (1 - (2 * u - 1) ** 2); for (let i = 0; i < 6; i++) seg(W, z, [fx, F(i / 6), s + (i * 50) / 6], [fx, F((i + 1) / 6), s + ((i + 1) * 50) / 6], 0.014); } }
   }
 }
 /** 전선이 늘어진 줄: 송전탑 사이나 전봇대 사이 */
-export function cable(L, a, b, sag, w = 0.02, n = 8) { const ch = L.chunk((a[2] + b[2]) / 2), W = (ch.wire ??= { a: [], b: [], e: [] }), z = (q) => -(q - ch.s0), P = (u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * (1 - (2 * u - 1) ** 2), lerp(a[2], b[2], u)]; for (let i = 0; i < n; i++) seg(W, z, P(i / n), P((i + 1) / n), w); }
+export function cable(L, a, b, sag, w = 0.02, n = 8) { const ch = L.chunk((a[2] + b[2]) / 2), W = (ch.wire ??= wires()), z = (q) => -(q - ch.s0), P = (u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * (1 - (2 * u - 1) ** 2), lerp(a[2], b[2], u)]; for (let i = 0; i < n; i++) seg(W, z, P(i / n), P((i + 1) / n), w); }
 
 /** 터널: 말굽 모양 안벽과 돌로 쌓은 입구 */
 export function buildTunnels(L) {

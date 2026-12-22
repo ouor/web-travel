@@ -1,5 +1,6 @@
-import { M, box, cyl } from '../../lib/util.js';
+import { M, cyl } from '../../lib/util.js';
 import { BED, HALTS, PLAT, STOPS, TRACK2 } from './layout.js';
+import { box } from './models.js';
 import { SIGN, TX } from './textures.js';
 
 const HI = Math.PI / 2;

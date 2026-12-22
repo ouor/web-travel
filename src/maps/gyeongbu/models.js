@@ -1,19 +1,40 @@
 import * as THREE from 'three';
-import { M, V3, box, cyl, lerp, rng, sph } from '../../lib/util.js';
+import { M, V3, box as makeBox, cyl, lerp, rng, sph } from '../../lib/util.js';
 import { TX } from './textures.js';
 
-const _c = new THREE.Color(), PI = Math.PI, E = PI / 2;
+const _c = new THREE.Color(), _n = new THREE.Matrix3(), PI = Math.PI, E = PI / 2;
+/** 뒤에 이어 붙일수록 늘어나는 Float32Array */
+export class Floats {
+  constructor() { this.a = new Float32Array(1536); this.n = 0; }
+  /** k 칸을 비워 두고 그 시작 자리를 돌려준다 */
+  grow(k) { const at = this.n; this.n += k; if (this.n > this.a.length) { const b = new Float32Array(Math.max(this.n, this.a.length * 2)); b.set(this.a); this.a = b; } return at; }
+  push(...v) { let i = this.grow(v.length); for (const x of v) this.a[i++] = x; }
+  done() { return this.a.slice(0, this.n); }
+}
+const tints = new Map(), boxes = new Map();
+/** 16진수 색 → 선형 색. 같은 색을 수만 번 쓰므로 기억해 둔다. 받아서 고치지 않는다 */
+export const tint = (h) => { let c = tints.get(h); if (!c) tints.set(h, (c = new THREE.Color(h))); return c; };
+/** 같은 크기의 상자를 수천 번 쓰므로 한 번만 만든다. 받아서 고치지 않는다 */
+export const box = (w, h, d, centered = false) => keep(`${w}|${h}|${d}|${centered}`, () => makeBox(w, h, d, centered));
+export function keep(k, make) { let g = boxes.get(k); if (!g) { if (boxes.size > 3000) boxes.clear(); boxes.set(k, (g = make())); } return g; }
+/** 맵을 다 지은 뒤 기억해 둔 형상을 놓아 준다 */
+export const forget = () => { boxes.clear(); tints.clear(); };
 /** 색·무늬 층·발광을 정점에 적으며 형상을 한 덩어리로 모은다. 재질 하나로 모두 그린다 */
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.k = []; }
+  constructor() { this.p = new Floats(); this.n = new Floats(); this.u = new Floats(); this.c = new Floats(); this.k = new Floats(); }
   /** o.l 무늬 층(-1 없음), o.g 발광(0~1 밤에만, 2~ 늘), o.shade 아래쪽을 어둡게 하는 정도 */
   add(geo, m, color = 0xffffff, { l = -1, g = 0, keep = false, shade = 0 } = {}) {
-    const s = geo.index ? geo.toNonIndexed() : geo, a = s.attributes, n = a.position.count, P = V3(), nm = m ? new THREE.Matrix3().getNormalMatrix(m) : null, flip = m && m.determinant() < 0; _c.set(color); const { r, g: gg, b } = _c; let lo = 1e9, hi = -1e9; if (shade) for (let i = 0; i < n; i++) { const y = a.position.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    for (let t = 0; t < n; t += 3) for (let q = 0; q < 3; q++) {
-      const i = t + (flip ? 2 - q : q); P.fromBufferAttribute(a.position, i); const v = shade ? 1 - shade * (1 - (P.y - lo) / (hi - lo || 1)) : 1; if (m) P.applyMatrix4(m); this.p.push(P.x, P.y, P.z); P.fromBufferAttribute(a.normal, i); if (nm) P.applyMatrix3(nm).normalize(); this.n.push(P.x, P.y, P.z);
-      if (a.uv) this.u.push(a.uv.getX(i), a.uv.getY(i)); else this.u.push(0, 0); if (keep && a.color) this.c.push(a.color.getX(i) * v, a.color.getY(i) * v, a.color.getZ(i) * v); else this.c.push(r * v, gg * v, b * v); if (keep && a.aK) this.k.push(a.aK.getX(i), a.aK.getY(i)); else this.k.push(l, g);
-    } if (s !== geo) s.dispose(); return this;
+    const a = geo.attributes, ix = geo.index?.array, n = ix ? ix.length : a.position.count, P = a.position.array, N = a.normal.array, U = a.uv?.array, C = keep && a.color?.array, K = keep && a.aK?.array, e = m?.elements, nm = m ? _n.getNormalMatrix(m).elements : null, flip = m && m.determinant() < 0; const { r, g: gg, b } = tint(color); let lo = 1e9, hi = -1e9; if (shade) for (let i = 0; i < n; i++) { const y = P[(ix ? ix[i] : i) * 3 + 1]; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    let o = this.p.grow(n * 3), q2 = this.u.grow(n * 2); this.n.grow(n * 3); this.c.grow(n * 3); this.k.grow(n * 2); const op = this.p.a, on = this.n.a, ou = this.u.a, oc = this.c.a, ok = this.k.a;
+    for (let t = 0; t < n; t++, o += 3, q2 += 2) {
+      const f = flip ? t - (t % 3) + 2 - (t % 3) : t, i = ix ? ix[f] : f, j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2], nx = N[j], ny = N[j + 1], nz = N[j + 2], v = shade ? 1 - shade * (1 - (y - lo) / (hi - lo || 1)) : 1;
+      if (e) { op[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; op[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; op[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; const X = nm[0] * nx + nm[3] * ny + nm[6] * nz, Y = nm[1] * nx + nm[4] * ny + nm[7] * nz, Z = nm[2] * nx + nm[5] * ny + nm[8] * nz, w = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); on[o] = X * w; on[o + 1] = Y * w; on[o + 2] = Z * w; }
+      else { op[o] = x; op[o + 1] = y; op[o + 2] = z; on[o] = nx; on[o + 1] = ny; on[o + 2] = nz; }
+      if (U) { ou[q2] = U[i * 2]; ou[q2 + 1] = U[i * 2 + 1]; } if (C) { oc[o] = C[j] * v; oc[o + 1] = C[j + 1] * v; oc[o + 2] = C[j + 2] * v; } else { oc[o] = r * v; oc[o + 1] = gg * v; oc[o + 2] = b * v; } if (K) { ok[q2] = K[i * 2]; ok[q2 + 1] = K[i * 2 + 1]; } else { ok[q2] = l; ok[q2 + 1] = g; }
+    } return this;
   }
+  /** 위를 보는 네모. a b c d 는 [x, y, z] */
+  quad(A, B, C, D, color, g = 0) { const c = tint(color); for (const q of [A, B, C, A, C, D]) { this.p.push(...q); this.n.push(0, 1, 0); this.u.push(0, 0); this.c.push(c.r, c.g, c.b); this.k.push(-1, g); } }
   box(w, h, d, x, y, z, color, o) { return this.add(box(w, h, d), M(x, y, z, o?.rx ?? 0, o?.ry ?? 0, o?.rz ?? 0), color, o); }
   /** 네 면에 무늬를 바른 건물. tw, th 는 무늬 한 장이 덮는 크기 */
   hull(w, h, d, x, y, z, l, tw, th, color, { ry = 0, top = 0x9a9a94, side = l, u0 = 0, v0 = 0, sideColor = color } = {}) {
@@ -23,7 +44,7 @@ export class Geo {
   /** 무늬 배열의 일부 네모를 붙인 판. r = [u, v, w, h] */
   plate(r, l, w, h, m, color = 0xffffff) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, r[0] + uv.getX(i) * r[2], r[1] + uv.getY(i) * r[3]); return this.add(g, m, color, { l }); }
   build() {
-    const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); f('position', this.p, 3); f('normal', this.n, 3); f('uv', this.u, 2); f('color', this.c, 3); f('aK', this.k, 2); g.computeBoundingSphere(); g.computeBoundingBox(); this.p = this.n = this.u = this.c = this.k = null; return g;
+    const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.BufferAttribute(a.done(), n)); f('position', this.p, 3); f('normal', this.n, 3); f('uv', this.u, 2); f('color', this.c, 3); f('aK', this.k, 2); g.computeBoundingSphere(); g.computeBoundingBox(); this.p = this.n = this.u = this.c = this.k = null; return g;
   }
 }
 /** 박공지붕. 앞(z)과 뒤로 처마가 흐른다 */

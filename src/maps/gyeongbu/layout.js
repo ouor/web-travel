@@ -37,10 +37,15 @@ export const CROSS = [
 ];
 export const BRIDGES = CROSS.map((r) => ({ ...r, a: r.s - r.h - r.bank - 4, b: r.s + r.h + r.bank + 4 }));
 
-/** [s, 값...] 표를 부드럽게 잇는다 */
-const table = (rows) => (s, k) => {
-  if (s <= rows[0][0]) return rows[0][k]; for (let i = 1; i < rows.length; i++) if (s < rows[i][0]) { const a = rows[i - 1], b = rows[i]; return a[k] + (b[k] - a[k]) * ss(a[0], b[0], s); } return rows.at(-1)[k];
+/** [s, 값...] 표를 부드럽게 잇는다. 땅은 같은 s 를 한 줄씩 물으므로 마지막 줄을 기억해 둔다 */
+const table = (rows) => {
+  const n = rows[0].length, v = new Float64Array(n); let at = NaN;
+  return (s, k) => {
+    if (s === at) return v[k]; at = s; let i = 0; while (i < rows.length && s >= rows[i][0]) i++; const a = rows[Math.max(0, i - 1)], b = rows[Math.min(i, rows.length - 1)], u = a === b ? 0 : ss(a[0], b[0], s);
+    for (let j = 1; j < n; j++) v[j] = a[j] + (b[j] - a[j]) * u; return v[k];
+  };
 };
+const last = (f) => { let at = NaN, v = 0; return (s) => { if (s !== at) { at = s; v = f(s); } return v; }; };
 // 둑 높이 | 왼쪽: 언덕이 시작하는 거리, 언덕 높이, 먼 산 높이 | 오른쪽도 같음
 const LAND = table([
   [-1600, 0.3, 300, 40, 190, 300, 30, 150], [0, 0.3, 190, 95, 120, 420, 14, 110], [650, 0.6, 330, 26, 120, 520, 10, 110], [900, 4.5, 700, 6, 130, 700, 6, 110], [1520, 4.2, 600, 8, 170, 700, 6, 100], [2000, 0.8, 330, 26, 190, 620, 10, 80], [2700, 0.8, 260, 34, 150, 520, 14, 90],
@@ -50,8 +55,8 @@ const LAND = table([
   [11500, 3.8, 15, 105, 330, 640, 40, 250], [12300, 3.8, 15, 100, 320, 640, 40, 250], [12520, 1.6, 110, 60, 280, 620, 30, 240], [12800, 1.4, 60, 70, 280, 40, 60, 260], [13090, 1, 60, 60, 260, 40, 66, 270], [13350, 0.6, 700, 5, 40, 74, 92, 270], [13900, 0.4, 700, 5, 40, 66, 100, 280], [15400, 0.4, 700, 5, 60, 66, 100, 280],
 ]);
 const BEDW = table([[-1600, 26, 30], [500, 26, 30], [880, 3.6, 7.9], [1540, 3.6, 7.9], [1700, 9, 15], [2150, 9, 15], [2330, 4.5, 58], [2700, 4.5, 58], [2790, 18, 24], [3230, 18, 24], [3380, 3.6, 7.9], [5480, 3.6, 7.9], [5700, 18, 24], [6120, 18, 24], [6280, 3.6, 7.9], [9080, 3.6, 7.9], [9290, 18, 24], [9700, 18, 24], [9780, 3.6, 7.9], [13090, 3.6, 7.9], [13380, 27, 30], [15400, 27, 30]]);
-export const bedL = (s) => { let w = BEDW(s, 1); for (const h of HALTS) if (h.s > 2200) w = Math.max(w, 3.6 + 4.2 * ss(130, 100, Math.abs(s - h.s))); return w; };
-export const bedR = (s) => { let w = BEDW(s, 2); for (const h of HALTS) if (h.s > 2200) w = Math.max(w, 7.9 + 4 * ss(130, 100, Math.abs(s - h.s))); return w; };
+export const bedL = last((s) => { let w = BEDW(s, 1); for (const h of HALTS) if (h.s > 2200) w = Math.max(w, 3.6 + 4.2 * ss(130, 100, Math.abs(s - h.s))); return w; });
+export const bedR = last((s) => { let w = BEDW(s, 2); for (const h of HALTS) if (h.s > 2200) w = Math.max(w, 7.9 + 4 * ss(130, 100, Math.abs(s - h.s))); return w; });
 
 // 선로를 따라 흐르는 낙동강(오른쪽)과 부산 앞바다(왼쪽): [s, 가까운 물가, 먼 물가]
 const ALONG = table([[7860, 436, 436], [8080, 230, 430], [8400, 90, 330], [8640, 20, 300], [8720, 9, 200], [8800, 500, 500]]), ALONG2 = table([[11180, 440, 440], [11380, 90, 430], [11560, 19, 520], [12330, 19, 560], [12520, 70, 600], [12740, 470, 640], [12880, 640, 640]]);
@@ -60,7 +65,7 @@ const band = (a, b, w, v) => ss(a - w, a, v) * (1 - ss(b, b + w, v));
 /** 물이 있는 정도와 높이: [0~1, y] */
 export function water(x, s) {
   let m = 0, y = -20;
-  for (const r of CROSS) { const d = Math.abs(s - r.s - Math.sin(x * 0.006 + r.s) * r.bend * ss(20, 260, Math.abs(x)) * Math.sign(x)); const k = 1 - ss(r.h, r.h + r.bank, d); if (k > m) { m = k; y = r.y; } }
+  for (const r of CROSS) { if (Math.abs(s - r.s) > r.h + r.bank + r.bend) continue; const d = Math.abs(s - r.s - Math.sin(x * 0.006 + r.s) * r.bend * ss(20, 260, Math.abs(x)) * Math.sign(x)); const k = 1 - ss(r.h, r.h + r.bank, d); if (k > m) { m = k; y = r.y; } }
   if (x > 0) { if (s > 7860 && s < 8800) { const k = band(ALONG(s, 1), ALONG(s, 2), 22, x) * (ALONG(s, 2) - ALONG(s, 1) > 5 ? 1 : 0); if (k > m) { m = k; y = -11; } } if (s > 11180 && s < 12900) { const a = ALONG2(s, 1), b = ALONG2(s, 2), k = b - a > 5 ? band(a, b, a < 40 ? 9 : 24, x) : 0; if (k > m) { m = k; y = NAK; } } }
   else if (s > 13160) { const e = 150 - 34 * ss(13300, 13500, s), k = ss(13160, 13330, s) * ss(e - 3, e, -x); if (k > m) { m = k; y = SEA; } }
   return [m, y];
@@ -68,7 +73,7 @@ export function water(x, s) {
 const ridge = (x, y) => 1 - Math.abs(fbm(x, y, 5) * 2 - 1);
 /** 강가의 너른 들: 물에서 멀어져야 산이 솟는다 0~1 */
 function valley(x, s) {
-  let v = 1; for (const r of CROSS) { const d = Math.abs(s - r.s - Math.sin(x * 0.006 + r.s) * r.bend * ss(20, 260, Math.abs(x)) * Math.sign(x)) - r.h - r.bank, w = r.h > 60 ? 620 : 190; if (d < w) v = Math.min(v, ss(0, w, d)); }
+  let v = 1; for (const r of CROSS) { const w = r.h > 60 ? 620 : 190; if (Math.abs(s - r.s) > r.h + r.bank + r.bend + w) continue; const d = Math.abs(s - r.s - Math.sin(x * 0.006 + r.s) * r.bend * ss(20, 260, Math.abs(x)) * Math.sign(x)) - r.h - r.bank; if (d < w) v = Math.min(v, ss(0, w, d)); }
   if (x > 0) for (const [T, p, q, u, w] of [[ALONG, 7480, 7840, 8800, 8801], [ALONG2, 10900, 11200, 12880, 13180]]) {
     if (s < p || s > w) continue; const a = T(s, 1), b = T(s, 2), k = ss(p, q, s) * (1 - ss(u, w, s)) * ss(a - 260, a - 60, x); v = Math.min(v, 1 - k * (1 - ss(b + 15, b + 440, x)));
   } return v;
@@ -76,18 +81,19 @@ function valley(x, s) {
 const ISLE = [[-980, 14250, 330, 150], [-1050, 13250, 260, 90]]; // 영도와 먼 섬
 /** 땅의 높이. inside: 터널 구간에서 선로 위를 덮는 산 */
 export function ground(x, s, inside = false) {
-  const L = x < 0, ax = Math.abs(x), k = L ? 2 : 5, emb = LAND(s, 1), hd = LAND(s, k), hn = LAND(s, k + 1), mt = LAND(s, k + 2), bw = L ? bedL(s) : bedR(s), low = BED - 0.1 - emb;
-  const rough = clamp(1 - Math.min(ax, 400) / 400) * 0.9 + 1.4, near = ss(hd, hd + 40 + hn * 1.7, ax), n1 = fbm(x * 0.0062 + 31, s * 0.0062 + 7, 5), n2 = ridge(x * 0.0017 + 5, s * 0.0017 - 3), vl = valley(x, s);
-  let y = low + (near * hn * (0.35 + 1.1 * n1) + ss(330, 1100, ax) * mt * (0.3 + 0.95 * n2 * n2 * (0.6 + 0.8 * n1)) + near * noise(x * 0.09, s * 0.09) * rough) * vl;
+  const L = x < 0, ax = Math.abs(x), k = L ? 2 : 5, bw = L ? bedL(s) : bedR(s), [wm, wy] = water(x, s), over = wm > 0.02 && !inside && BRIDGES.some((r) => s > r.a && s < r.b); if (!inside && !over && ax <= bw) return BED;
+  const emb = LAND(s, 1), hd = LAND(s, k), hn = LAND(s, k + 1), mt = LAND(s, k + 2), low = BED - 0.1 - emb;
+  const rough = clamp(1 - Math.min(ax, 400) / 400) * 0.9 + 1.4, near = ss(hd, hd + 40 + hn * 1.7, ax), far = ss(330, 1100, ax), hill = near > 0 || far > 0, n1 = hill || inside || wm > 0 || s > 13200 ? fbm(x * 0.0062 + 31, s * 0.0062 + 7, 5) : 0, n2 = far > 0 ? ridge(x * 0.0017 + 5, s * 0.0017 - 3) : 0;
+  let y = hill ? low + (near * hn * (0.35 + 1.1 * n1) + far * mt * (0.3 + 0.95 * n2 * n2 * (0.6 + 0.8 * n1)) + (near > 0 ? near * noise(x * 0.09, s * 0.09) * rough : 0)) * valley(x, s) : low;
   if (s > 13200 && L) for (const [ix, is, r, h] of ISLE) { const d = Math.hypot(x - ix, s - is) / r; if (d < 1) y = Math.max(y, SEA + h * (1 - ss(0, 1, d)) * (0.6 + 0.7 * n1)); }
-  const [wm, wy] = water(x, s); let isle = 0; if (s > 13200 && L && y > SEA + 2) isle = 1;
+  let isle = 0; if (s > 13200 && L && y > SEA + 2) isle = 1;
   if (wm > 0 && !isle) y = y + (Math.min(y, wy - 2.6 - 2 * n1) - y) * wm;
   if (inside) { const [a, b] = TUNNELS.find(([p, q]) => s > p - 12 && s < q + 12), d = Math.min(s - a, b - s), top = BED + 9.6 + 26 * ss(0, 90, d) * (0.6 + 0.6 * n1); return Math.max(y, top + (y - top) * ss(9, 40, x < 0 ? ax : ax - 4)); }
   // 노반: 폭 안쪽은 평평하고, 바깥은 둑이나 깎은 비탈로 이어진다
-  const e = ax - bw; if (wm > 0.02 && BRIDGES.some((r) => s > r.a && s < r.b)) return Math.min(y, BED - 0.5 + (e > 0 ? 0 : 0)); if (e <= 0) return BED; const slope = y < BED ? 1.7 : 1.05; return y < BED ? Math.max(y, BED - e / slope) : Math.min(y, BED + Math.max(0, e - 0.8) / slope);
+  if (over) return Math.min(y, BED - 0.5); const e = ax - bw, slope = y < BED ? 1.7 : 1.05; return y < BED ? Math.max(y, BED - e / slope) : Math.min(y, BED + Math.max(0, e - 0.8) / slope);
 }
 /** 숲이 우거진 정도 0~1 */
-export function wood(x, s, y) { const L = x < 0, ax = Math.abs(x), k = L ? 2 : 5, hd = LAND(s, k); return ss(hd + 6, hd + 34, ax) * ss(1.5, 6, y - (BED - LAND(s, 1))) * (1 - water(x, s)[0]); }
+export function wood(x, s, y) { const L = x < 0, ax = Math.abs(x), k = L ? 2 : 5, hd = LAND(s, k), a = ss(hd + 6, hd + 34, ax); return a && a * ss(1.5, 6, y - (BED - LAND(s, 1))) * (1 - water(x, s)[0]); }
 export const lowland = (s) => BED - 0.1 - LAND(s, 1);
 
 /** 선로가 휘는 정도(1/반지름). 역·터널·다리에서는 곧다 */

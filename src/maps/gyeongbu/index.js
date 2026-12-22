@@ -9,6 +9,8 @@ import { buildSections } from './sections.js';
 import { buildStations } from './stations.js';
 import { JourneySound } from './sound.js';
 import { Train } from './train.js';
+import { forget } from './models.js';
+import { warm } from './warm.js';
 
 const PLACE = { n: '서울역', x: 0, z: 0, r: 1e6 }, CROSSINGS = [3560, 10330], SCENE = 11610; // SCENE: 첫 화면에 보이는 물금 강가
 const carAt = (z) => CARS.find((c) => Math.abs(z - c.z) < 10);
@@ -18,11 +20,14 @@ export default {
   title: { from: [0.55, 1.32, 14.4], to: [2.3, 1.02, 7.2] }, places: [PLACE], snow: 0, seed: 41, times: ['dusk', 'night', 'day'], lighting: LIGHT, weather: { snow: 0, wind: 0.08, breath: false },
   surface: (x, z) => (carAt(z)?.kind === 'cafe' ? 'wood' : 'hard'),
 
-  async build({ world, step }) {
+  async build({ world, trail, step }) {
     const stations = [...STOPS, ...HALTS].sort((a, b) => a.s - b.s); await step(0.02); const mats = makeMats(world, stations, () => step(0.05)); await mats.ready;
+    const train = new Train(world), m = train.m, sky = backdrop(world, world.scene);
+    warm(trail.r, [[mats.land, 'm'], [mats.solid, 'm', 'c', 'i'], [mats.leaf, 'c'], [mats.rails, 'm'], [mats.wire, 'm'], [mats.glow, 'i'], [mats.water, 'm'], [mats.tube, 'm'], [sky, 'm'],
+      [m.paint, 'm', 'c', 'i'], [m.metal, 'm'], [m.print, 'm'], [m.glass, 'm'], [m.cloth, 'm', 'i'], [m.floor, 'm'], [m.wood, 'm'], [m.fabric, 'm', 'c'], [m.glow, 'm', 'c'], [m.screen, 'm']]);
     const L = new Scenery(world, mats), st = { ...state(0) };
     await step(0.12); buildRails(L); buildCatenary(L); await step(0.18); buildTunnels(L); buildBridges(L); buildStations(L); await step(0.24); buildSections(L); await step(0.4); await L.finish((k) => step(0.4 + k * 0.42));
-    const passing = new Passing(world, L.root, mats), sky = backdrop(world, world.scene); await step(0.86); const train = new Train(world); train.build(); await step(0.96);
+    const passing = new Passing(world, L.root, mats); await step(0.86); train.build(); forget(); await step(0.96);
     for (const c of CARS) for (const d of [-7.6, -2.6, 2.6, 7.6]) world.lights.push({ p: V3(0, 2.2, c.z + d), i: 0.16, c: 0xffd9a8, r: -0.25 });
     const audio = new JourneySound(world, st, passing, CROSSINGS), q = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
 
