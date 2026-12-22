@@ -105,7 +105,7 @@ function windowTex() { const x = canvas(256, 256), g = x.createLinearGradient(0,
 /** 맵 전체가 함께 쓰는 셰이더 값 */
 export const makeUniforms = () => ({
   uTime: U.uTime, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uBrush: { value: null }, uHT: { value: null }, uSplat: { value: null }, uFar: { value: null }, uFar2: { value: null }, uFarK: { value: 0 }, uFocus: { value: new THREE.Vector2() },
-  uPl: { value: V3(0, -999, 0) }, uCam: { value: V3() }, uFwd: { value: new THREE.Vector2(0, 1) }, uLamp: { value: 0 }, uGlowK: { value: 0 }, uShadeAmt: { value: 1 }, uRim: { value: new THREE.Color() }, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo, uFogC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uPix: { value: 900 },
+  uPl: { value: V3(0, -999, 0) }, uCam: { value: V3() }, uFwd: { value: new THREE.Vector2(0, 1) }, uLamp: { value: 0 }, uGlowK: { value: 0 }, uShadeAmt: { value: 1 }, uRim: { value: new THREE.Color() }, uSkyHi: U.uSkyHi, uSkyLo: U.uSkyLo, uFogC: { value: new THREE.Color() }, uRoomA: { value: new THREE.Vector4() }, uRoomB: { value: new THREE.Vector4() }, uPix: { value: 900 },
 });
 export const COMMON = /* glsl */`
 uniform sampler2D uBrush,uSplat,uFar,uFar2;uniform highp sampler2D uHT;uniform float uTime,uFarK,uShadeAmt,uLamp,uGlowK;uniform vec2 uFocus;uniform vec3 uSunDir,uSunCol,uRim,uPl;
@@ -113,20 +113,21 @@ vec2 mapUv(vec2 p){return ((p-vec2(${GX}.,${GZ}.))/${GS}+.5)/vec2(${GW}.,${GH}.)
 float landH(vec2 p){vec2 q=clamp((p-vec2(${GX}.,${GZ}.))/${GS},vec2(0.),vec2(${GW - 1}.99,${GH - 1}.99));ivec2 i=ivec2(q);vec2 f=fract(q);return mix(mix(texelFetch(uHT,i,0).r,texelFetch(uHT,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uHT,i+ivec2(0,1),0).r,texelFetch(uHT,i+ivec2(1,1),0).r,f.x),f.y);}
 float gust(vec2 p){float a=texture2D(uBrush,p*.0085-uTime*vec2(.026,.011)).b,b=texture2D(uBrush,p*.024-uTime*vec2(.062,.018)+.4).b;return smoothstep(.4,.74,a*.62+b*.38);}
 // 흘러가는 구름 그림자와, 진짜 그림자가 닿지 않는 먼 곳의 미리 구운 그림자
-float sunShade(vec3 p){float n=texture2D(uBrush,p.xz*.0029-uTime*vec2(.0021,.0008)+.17).b,c=mix(1.,.36,smoothstep(.56,.7,n)*uShadeAmt);vec2 u=mapUv(p.xz);float far=1.;if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 q=abs(p.xz-uFocus);far=mix(1.,mix(texture2D(uFar,u).r,texture2D(uFar2,u).r,uFarK),smoothstep(24.,36.,max(q.x,q.y)));}return c*far;}
+float sunShade(vec3 p){float n=texture2D(uBrush,p.xz*.0029-uTime*vec2(.0021,.0008)+.17).b,c=mix(1.,.46,smoothstep(.58,.72,n)*uShadeAmt);vec2 u=mapUv(p.xz);float far=1.;if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 q=abs(p.xz-uFocus);far=mix(1.,mix(texture2D(uFar,u).r,texture2D(uFar2,u).r,uFarK),smoothstep(24.,36.,max(q.x,q.y)));}return c*far;}
 // 땅과 풀이 함께 쓰는 색: 같은 함수를 써야 풀이 땅에서 자란 것처럼 이어진다
 vec3 meadow(vec2 p,out float field){float a=texture2D(uBrush,p*.011+.3).b,b=texture2D(uBrush,p*.037).b,c=texture2D(uBrush,p*.16).r;
  vec3 g=mix(vec3(.105,.275,.075),vec3(.265,.425,.075),smoothstep(.3,.72,a*.7+b*.3));g=mix(g,vec3(.44,.47,.12),smoothstep(.6,.86,b*.6+a*.4)*.55);g=mix(g,vec3(.075,.235,.115),smoothstep(.45,.2,a)*.6);
- field=smoothstep(.5,.66,texture2D(uBrush,p*.0172+.61).b*.72+texture2D(uBrush,p*.051+.2).b*.28);return g*(.86+.28*c);}`;
+ field=smoothstep(.44,.62,texture2D(uBrush,p*.0172+.61).b*.72+texture2D(uBrush,p*.051+.2).b*.28);field=max(field,smoothstep(17.,5.,distance(p,vec2(-29.,64.)))*smoothstep(.3,.55,b));return g*(.86+.28*c);}`;
 const dominant = `vec2 flatUv(vec3 p,vec3 n){vec3 a=abs(n);return a.y>.62?p.xz:a.x>a.z?p.zy:p.xy;}`;
-const LIT = (extra = '') => `float gBr=0.;float gGloss=0.;vec3 gThru=vec3(0.);
-void RE_Direct_Lambert(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
+const LIT = (extra = '') => `float gBr=0.;float gPt=1.;float gSun=0.;float gGloss=0.;vec3 gThru=vec3(0.);
+void RE_Direct_Lambert(IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
+ if(gSun<.5){directLight.color*=gPt;directLight.color/=1.+.4*max(directLight.color.r,max(directLight.color.g,directLight.color.b));} // 등불 바로 옆이 하얗게 타지 않게 누른다
  float nl=dot(geometryNormal,directLight.direction),f=smoothstep(-.06,.5,nl+gBr);reflectedLight.directDiffuse+=directLight.color*f*BRDF_Lambert(material.diffuseColor);${extra}
  if(gGloss>0.){vec3 h=normalize(directLight.direction+geometryViewDir);reflectedLight.directDiffuse+=directLight.color*f*gGloss*smoothstep(.55,.95,pow(saturate(dot(geometryNormal,h)),48.));}}`;
 /** 두 단계로 나뉘는 부드러운 음영으로 바꾸고, 해에 구름 그림자를 곱한다 */
 function relight(s, extra) {
   const src = THREE.ShaderChunk.lights_lambert_pars_fragment, a = src.indexOf('void RE_Direct_Lambert'), b = src.indexOf('}', a) + 1, L = THREE.ShaderChunk.lights_fragment_begin, key = 'getDirectionalLightInfo( directionalLight, directLight );'; if (a < 0 || !L.includes(key)) throw new Error('조명 셰이더 구조가 달라졌습니다.');
-  s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', src.slice(0, a) + LIT(extra) + src.slice(b)).replace('#include <lights_fragment_begin>', L.replace(key, `${key} directLight.color*=sunShade(vWP);`));
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', src.slice(0, a) + LIT(extra) + src.slice(b)).replace('#include <lights_fragment_begin>', L.replace(key, `${key} gSun=1.;directLight.color*=sunShade(vWP);`));
 }
 const VW = `\nvarying vec3 vWP;varying vec3 vWN;`, VWP = `
 #ifdef USE_INSTANCING
@@ -146,11 +147,13 @@ export function patch(m, uni, key, { frag = '', vert = '', pre = '', vpre = '', 
 }
 const KEEP = 'vec3 normal=normalize(vNormal+vec3(1e-5));vec3 nonPerturbedNormal=normal;';
 /** 붓결을 입힌 단단한 물체. moss 위쪽에 끼는 이끼, br 붓결 세기, gloss 윤기 */
-export function solid(uni, { map = null, side = THREE.FrontSide, moss = 0, br = 0.3, gloss = 0, scale = 0.45, emissive = 0, thru = 0 } = {}) {
+export function solid(uni, { map = null, side = THREE.FrontSide, moss = 0, br = 0.3, gloss = 0, scale = 0.45, emissive = 0, thru = 0, point = 1 } = {}) {
   const m = new THREE.MeshLambertMaterial({ map, side, vertexColors: true, emissive }), two = side === THREE.DoubleSide; void two;
-  return patch(m, uni, 'solid', { more: { uMoss: { value: moss }, uBr: { value: br }, uGl: { value: gloss }, uSc: { value: scale }, uTh: { value: thru } }, pre: 'uniform float uMoss,uBr,uGl,uSc,uTh;', extra: 'if(uTh>0.)reflectedLight.directDiffuse+=directLight.color*saturate(-nl)*uTh*BRDF_Lambert(material.diffuseColor);', frag: `
-{vec2 q=flatUv(vWP,vWN)*uSc;vec3 b=texture2D(uBrush,q).rgb*.55+texture2D(uBrush,q*2.7+.31).rgb*.45;float k=(b.r*.6+b.g*.4-.5)*uBr;diffuseColor.rgb*=1.+k*1.5;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.07,1.,.9),saturate(k*2.4));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.9,.95,1.1),saturate(-k*2.4));gBr=k*.45;gGloss=uGl*(.6+b.g);
- if(uMoss>0.){float t=smoothstep(.42,.78,normalize(vWN).y+(b.b-.5)*.9+(b.g-.5)*.5)*uMoss;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.2,.06),vec3(.27,.38,.09),b.g),t);}}` });
+  return patch(m, uni, 'solid', { more: { uMoss: { value: moss }, uBr: { value: br }, uGl: { value: gloss }, uSc: { value: scale }, uTh: { value: thru }, uPt: { value: point } }, pre: 'uniform float uMoss,uBr,uGl,uSc,uTh,uPt;uniform vec4 uRoomA,uRoomB;float room(vec4 r){return (1.-smoothstep(r.w-.12,r.w,distance(vWP.xz,r.xy)))*(1.-smoothstep(r.z,r.z+.3,vWP.y));}', extra: 'if(uTh>0.)reflectedLight.directDiffuse+=directLight.color*saturate(-nl)*uTh*BRDF_Lambert(material.diffuseColor);', frag: `
+{vec2 q=flatUv(vWP,vWN)*uSc;vec3 b=texture2D(uBrush,q).rgb*.55+texture2D(uBrush,q*2.7+.31).rgb*.45;float k=(b.r*.6+b.g*.4-.5)*uBr;diffuseColor.rgb*=1.+k*1.5;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.07,1.,.9),saturate(k*2.4));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.9,.95,1.1),saturate(-k*2.4));gBr=k*.45;
+ // 방 안은 벽에 되비친 볕으로 따뜻하다
+ float rm=max(room(uRoomA),room(uRoomB));totalEmissiveRadiance+=diffuseColor.rgb*vec3(.30,.19,.075)*rm*(1.-.75*uLamp);gPt=uPt*(1.-.35*rm);gGloss=uGl*(.6+b.g);
+ if(uMoss>0.){float t=smoothstep(.42,.78,normalize(vWN).y+(b.b-.5)*.9+(b.g-.5)*.5)*uMoss*(1.-rm);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.2,.06),vec3(.27,.38,.09),b.g),t);}}` });
 }
 /** 바위와 절벽. 층이 지고, 위를 보는 면에는 풀이 덮인다 */
 export function rockMat(uni) {
@@ -166,6 +169,13 @@ export function rockMat(uni) {
 /** 빨래와 깃발. uv.y 가 0 인 곳이 줄에 매여 있고 아래로 갈수록 크게 날린다 */
 export function flagMat(uni) {
   return patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uni, 'flag', { vert: '{float k=uv.y,g=.35+.9*gust(position.xz),t=uTime*2.6-k*3.+position.x*.8+position.z*.6;transformed.xz+=vec2(.92,.38)*k*(g*.34+.09*sin(t)*g)+vec2(-.38,.92)*sin(t*.7+uv.x*4.)*.05*k*g;transformed.y+=k*k*g*.1;}', extra: 'reflectedLight.directDiffuse+=directLight.color*saturate(-nl)*.45*BRDF_Lambert(material.diffuseColor);', frag: '{vec3 b=texture2D(uBrush,vWP.xy*.9+vWP.z*.7).rgb;diffuseColor.rgb*=.86+.28*b.g;gBr=(b.r-.5)*.3;}' });
+}
+/** 나무껍질. 결은 uv 를 따라 줄기 방향으로 길게 흐른다 */
+export function barkMat(uni) {
+  return patch(new THREE.MeshLambertMaterial({ vertexColors: true }), uni, 'bark', { vpre: 'varying vec2 vB;', pre: 'varying vec2 vB;', vert: 'vB=uv;', frag: `
+{vec2 q=vB*vec2(.17,.045);q.x+=(texture2D(uBrush,vB*vec2(.05,.03)).b-.5)*.16;float r=texture2D(uBrush,q.yx).r,f=texture2D(uBrush,q.yx*vec2(1.7,2.9)+.3).g,n=texture2D(uBrush,vWP.xz*.11+vWP.y*.07).b,k=smoothstep(.36,.6,r*.65+f*.35);
+ diffuseColor.rgb*=mix(vec3(.58,.54,.62),vec3(1.22,1.16,1.06),k)*(.86+.28*f);gBr=(k-.6)*.42;normal=normalize(normal+(viewMatrix*vec4(vec3(r-.5,(f-.5)*.4,.5-r)*.35,0.)).xyz);
+ float t=smoothstep(.45,.8,normalize(vWN).y*.75+(n-.5)*.9+(f-.5)*.4);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.2,.06),vec3(.27,.38,.09),f),t*.85);}` });
 }
 /** 바람에 흔들리는 잎 카드. 법선은 덩어리에서 부풀린 것을 그대로 쓴다. glow 는 밤에 스스로 내는 빛 */
 export function leafMat(uni, map, { flutter = 0.05, sway = 0.0016, glow = 0, test = 0.42, thru = 1 } = {}) {
@@ -186,7 +196,7 @@ export function makeMats(world, uni) {
   uni.uBrush.value = world.own(brushTex()); const own = (t) => world.own(t);
   const T = { wall: own(stoneTex(4, { n: 52, gap: '#8d8078', cols: ['#b9ab97', '#a99a8c', '#c8bba2', '#9c9396', '#b6a58c'] })), pave: own(stoneTex(9, { n: 44, gap: '#8c8a5c', cols: ['#cbbfa8', '#bdb09c', '#d6cbb2', '#b3a89f', '#c9b795'], flat: true })), plank: own(plankTex()), leaf: own(leafTex(3)), fine: own(leafTex(8, { n: 330, size: [16, 30], fat: 0.42 })), bloom: own(bloomTex()), window: own(windowTex()) };
   const M = {
-    solid: solid(uni), rough: solid(uni, { br: 0.5, moss: 0.55 }), wall: solid(uni, { map: T.wall, br: 0.22, moss: 0.5 }), wood: solid(uni, { map: T.plank, br: 0.3 }), roof: solid(uni, { br: 0.26, gloss: 0.12, scale: 0.8, side: THREE.DoubleSide }), metal: solid(uni, { br: 0.3, gloss: 0.8 }), cloth: solid(uni, { br: 0.14, side: THREE.DoubleSide, thru: 0.55 }), flag: flagMat(uni), rock: rockMat(uni), inside: solid(uni, { br: 0.22 }), pave: solid(uni, { map: T.pave, br: 0.25, moss: 0.35 }),
+    solid: solid(uni), rough: solid(uni, { br: 0.5, moss: 0.55 }), wall: solid(uni, { map: T.wall, br: 0.22, moss: 0.5 }), wood: solid(uni, { map: T.plank, br: 0.3 }), roof: solid(uni, { br: 0.26, gloss: 0.12, scale: 0.8, point: 0.1, side: THREE.DoubleSide }), metal: solid(uni, { br: 0.3, gloss: 0.8 }), cloth: solid(uni, { br: 0.14, side: THREE.DoubleSide, thru: 0.55 }), flag: flagMat(uni), bark: barkMat(uni), rock: rockMat(uni), inside: solid(uni, { br: 0.22 }), pave: solid(uni, { map: T.pave, br: 0.25, moss: 0.35 }),
     leaf: leafMat(uni, T.leaf), fine: leafMat(uni, T.fine, { flutter: 0.035 }), bloom: leafMat(uni, T.bloom, { glow: 0.9, thru: 0.4 }), blossom: leafMat(uni, T.bloom, { glow: 0, thru: 0.6 }),
     window: new THREE.MeshLambertMaterial({ map: T.window, emissiveMap: T.window, emissive: 0xffc27a }), bulb: new THREE.MeshLambertMaterial({ color: 0xffe2b0, emissive: 0xffc070 }),
   };

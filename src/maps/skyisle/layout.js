@@ -1,4 +1,4 @@
-import { alongPath, clamp, fbm, lerp, noise, polyDist, rng, smoothPath, ss } from '../../lib/util.js';
+import { alongPath, clamp, fbm, lerp, noise, rng, smoothPath, ss } from '../../lib/util.js';
 
 /** 구름바다의 높이. 섬 밖에서는 여기가 바닥이다 */
 export const SEA = -92;
@@ -23,7 +23,7 @@ export class Isle {
   under(x, z) {
     { const n = noise(x * 0.12 + this.seed, z * 0.12) - 0.5, m = noise(x * 0.12 - 7, z * 0.12 + this.seed) - 0.5, q = 0.22 * this.r * ss(0, this.r * 0.25, this.inset(x, z)); x += n * q; z += m * q; } // 매달린 바위의 자리를 일그러뜨려 톱니처럼 고르지 않게 한다
     const e = this.inset(x, z); if (e <= 0) return this.h0; const k = clamp(e / this.r), C = 5 + this.r * 0.2, u = (x - this.x) / C + this.seed, v = (z - this.z) / C - this.seed, iu = Math.floor(u), iv = Math.floor(v); let peak = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const h = (n) => { const q = Math.sin((iu + a) * 127.1 + (iv + b) * 311.7 + n * 74.7) * 43758.5453; return q - Math.floor(q); }, d = Math.hypot(u - iu - a - 0.15 - 0.7 * h(1), v - iv - b - 0.15 - 0.7 * h(2)) / (0.75 + 0.45 * h(3)); if (d < 1) peak = Math.max(peak, (0.12 + 0.95 * h(4) ** 1.6) * (1 - d) ** 1.5 * (1 + 0.16 * Math.sin(Math.atan2(v - iv - b - 0.5, u - iu - a - 0.5) * 7))); }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const h = (n) => { const q = Math.sin((iu + a) * 127.1 + (iv + b) * 311.7 + n * 74.7) * 43758.5453; return q - Math.floor(q); }, d = Math.hypot(u - iu - a - 0.15 - 0.7 * h(1), v - iv - b - 0.15 - 0.7 * h(2)) / (0.75 + 0.45 * h(3)); if (d < 1) peak = Math.max(peak, (0.12 + 0.95 * h(4) ** 1.6) * (1 - d) ** 1.5 * (1 + 0.07 * Math.sin(Math.atan2(v - iv - b - 0.5, u - iu - a - 0.5) * 7))); }
     const n = noise(x * 0.09 + this.seed * 9, z * 0.09); return this.h0 - ss(0, 0.05, k) * (2.2 + this.r * 0.05) - this.deep * (Math.pow(k, 0.62) * (0.34 + 0.24 * n) + peak * 0.78 * ss(0.02, 0.4, k)) - 1.4 * noise(x * 0.35, z * 0.35) * ss(0, 0.1, k);
   }
 }
@@ -57,11 +57,19 @@ const LEN = [0]; for (let i = 1; i < STREAM.length; i++) LEN.push(LEN[i - 1] + M
 const STEPS = [[13, 0.75], [33, 0.7], [62, 0.6]];
 export const streamY = (s) => { const u = clamp(s / STREAM_L); let y = lerp(STREAM_TOP - 2.05, 0.02, u ** 0.85); for (const [p, h] of STEPS) y += h * (1 - ss(p - 0.5, p + 0.5, s)); return Math.max(y, -0.05); };
 export const streamW = (s) => 0.85 + 0.75 * ss(0, 40, s) + 0.16 * Math.sin(s * 0.5) + 0.12 * Math.sin(s * 1.3 + 1);
+/** 선분 묶음까지의 거리. 4 m 칸마다 가까울 수 있는 선분만 추려 두고 그 안에서 찾는다. 선분: [x, z, dx, dz, 뺄 폭, 번호] */
+class Near {
+  constructor(segs) { this.s = segs; this.cells = new Map(); this.i = 0; this.t = 0; }
+  one(g, x, z) { const l = g[2] * g[2] + g[3] * g[3], t = l ? clamp(((x - g[0]) * g[2] + (z - g[1]) * g[3]) / l) : 0; this.u = t; return Math.hypot(x - g[0] - g[2] * t, z - g[1] - g[3] * t) - g[4]; }
+  dist(x, z) { const a = Math.floor(x / 4), b = Math.floor(z / 4), k = a * 4096 + b; let c = this.cells.get(k); if (!c) { const d = this.s.map((g) => this.one(g, a * 4 + 2, b * 4 + 2)), m = Math.min(...d) + 5.7; c = this.s.filter((_, i) => d[i] <= m); this.cells.set(k, c); } let m = 1e9; for (const g of c) { const d = this.one(g, x, z); if (d < m) { m = d; this.i = g[5]; this.t = this.u; } } return m; }
+}
+const segsOf = (pts, w) => pts.slice(1).map((p, i) => [pts[i][0], pts[i][1], p[0] - pts[i][0], p[1] - pts[i][1], w, i]);
+const streamNear = new Near(segsOf(STREAM, 0));
 /** 개울까지의 거리 d, 그 자리의 수면 y, 반폭 w, 흘러온 거리 s */
 export function streamAt(x, z) {
-  let b = 1e9, s = 0; if (x < -20 || x > 80 || z < -20 || z > 90) return { d: 99, y: 0, w: 1, s: 0 };
-  for (let i = 0; i < STREAM.length - 1; i++) { const [ax, az] = STREAM[i], dx = STREAM[i + 1][0] - ax, dz = STREAM[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), q = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (q < b) { b = q; s = LEN[i] + t * (LEN[i + 1] - LEN[i]); } }
-  return { d: Math.sqrt(b), y: streamY(s), w: streamW(s), s };
+  if (x < -20 || x > 80 || z < -20 || z > 90) return { d: 99, y: 0, w: 1, s: 0 };
+  const d = streamNear.dist(x, z), i = streamNear.i, s = LEN[i] + streamNear.t * (LEN[i + 1] - LEN[i]);
+  return { d, y: streamY(s), w: streamW(s), s };
 }
 
 // ── 집터. rot 은 문이 보는 방향(0 = 남쪽 +z)
@@ -86,13 +94,16 @@ export const FORD = { x: 7.6, z: 27, rot: 0 }; // 마을 돌다리
 export const ROADS = [
   path([[-20, 80], [-16, 68], [-20, 56], [-13, 45.5], [-9, 37]], 0.9, true), path([[-9, 27], [-12.5, 17], [-10.5, 7], [-6.5, -1], [-6, -6]], 0.85, true),
   path([[-1, 30], [4, 28.6], [12, 26.6], [22, 26.8], [33, 36.5], [46, 43.5], [62, 44], [ENDS.ax - 3, ENDS.az - 0.5], [ENDS.ax + 0.6, ENDS.az]], 0.9, true),
-  path([[-13, 33.5], [-23, 30], [-36, 29], [-47, 31]], 0.95), path([[-50, 20], [-62, 8], [-72, -8], [LOOK.x + 4.4, LOOK.z + 1.2]], 0.85), path([[-6.2, -7], [-10, -20], [-3, -34], [14, -40], [32, -44], [44, -45.5]], 0.85),
-  path([[LOOK.x + 4.4, LOOK.z - 1], [-62, -34], [-38, -38], [-12, -31]], 0.75), path([[22, 27], [26, 14], [28, -4], [36, -24], [46, -38]], 0.75), path([[ENDS.bx - 0.6, ENDS.bz], [ENDS.bx + 4, ENDS.bz + 1.5], [125, 72.5], [131.5, 77]], 0.85), path([[6, 47], [9, 45.5], [12, 46.5]], 0.6), path([[-9, 37], [-4, 37.5], [3, 50], [4, 54]], 0.6),
+  path([[-13, 33.5], [-23, 30], [-36, 29], [-47, 31], [-51.4, 28.9]], 0.95), path([[-50, 20], [-62, 8], [-72, -8], [LOOK.x + 4.4, LOOK.z + 1.2]], 0.85), path([[-6.2, -7], [-10, -20], [-3, -34], [14, -40], [32, -44], [44, -45.5]], 0.85),
+  path([[LOOK.x + 4.4, LOOK.z - 1], [-62, -34], [-38, -38], [-12, -31]], 0.75), path([[22, 27], [26, 14], [28, -4], [36, -24], [46, -38]], 0.75), path([[ENDS.bx - 0.6, ENDS.bz], [ENDS.bx + 4, ENDS.bz + 1.5], [125, 72.5], [131, 76.6], [134.6, 79.4]], 0.85), path([[6, 47], [9, 45.5], [12, 46.5]], 0.6), path([[-9, 37], [-4, 37.5], [3, 50], [4, 54]], 0.6),
 ];
-export function roadDist(x, z) { let d = 1e9; for (const r of ROADS) d = Math.min(d, polyDist(r.pts, x, z) - r.w); return Math.min(d, Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r); }
+// 집마다 문 앞에서 가까운 길까지 오솔길을 낸다
+for (const h of HOUSES) { const x = h.x + Math.sin(h.rot) * (h.b + 0.7), z = h.z + Math.cos(h.rot) * (h.b + 0.7); let b = 1e9, q = null; for (const r of ROADS) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; q = p; } } { const d = Math.hypot(PLAZA.x - x, PLAZA.z - z) - PLAZA.r; if (d < b) { b = d; q = [PLAZA.x + ((x - PLAZA.x) * PLAZA.r) / (d + PLAZA.r), PLAZA.z + ((z - PLAZA.z) * PLAZA.r) / (d + PLAZA.r)]; } } if (b > 1 && b < 13) ROADS.push(path([[x, z], [(x + q[0]) / 2 + Math.sin(h.rot) * 0.5, (z + q[1]) / 2 + Math.cos(h.rot) * 0.5], [q[0], q[1]]], 0.55)); }
+const roadNear = new Near(ROADS.flatMap((r) => segsOf(r.pts, r.w)));
+export function roadDist(x, z) { return Math.min(roadNear.dist(x, z), Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r); }
 for (const p of PADS) { p.y = 0; const e = MAIN.inset(p.x, p.z); void e; }
 // 집터의 높이는 집터가 없는 땅에서 잰다
-{ const list = PADS.splice(0); const ys = list.map((p) => { const w = streamAt(p.x, p.z); return Math.max(MAIN.top(p.x, p.z), w.d < 12 ? w.y + 0.5 : 0); }); list.forEach((p, i) => { p.y = p.y === LOOK.y && p.x === LOOK.x ? LOOK.y : ys[i]; }); PADS.push(...list); }
+{ const list = PADS.splice(0); const ys = list.map((p) => { const w = streamAt(p.x, p.z); return Math.max(MAIN.top(p.x, p.z), w.d < 12 ? w.y + 0.5 : 0); }); list.forEach((p, i) => { p.y = p.x === LOOK.x ? LOOK.y - 0.04 : ys[i]; }); PADS.push(...list); }
 
 // ── 걸을 수 있거나 날아가 내릴 수 있는 둘레의 섬들
 export const ISLETS = [
@@ -118,7 +129,7 @@ export const gy = (x, z) => land(x, z) ?? 0;
 /** 지금 걷는 사람. 섬보다 아래로 내려가면 그 섬은 바닥이 아니라 머리 위의 바위가 된다 */
 export const who = { pos: null };
 export const STEP_UP = 1; // 가장자리보다 이만큼 낮은 데까지는 날아들면 땅에 올라선다
-export function height(x, z) { const i = isleAt(x, z); return i && (!who.pos || who.pos.y >= i.h0 - STEP_UP) ? topOf(i, x, z) : SEA; }
+export function height(x, z) { const i = isleAt(x, z); return i && (!who.pos || who.pos.y >= i.h0 - STEP_UP || Math.abs(x - who.pos.x) + Math.abs(z - who.pos.z) > 40) ? topOf(i, x, z) : SEA; }
 
 export const slope = (x, z) => Math.hypot(gy(x + 0.6, z) - gy(x - 0.6, z), gy(x, z + 0.6) - gy(x, z - 0.6)) / 1.2;
 /** 풀이나 나무를 놓아도 되는 자리인지. pad 만큼 길·집·물에서 떨어진다 */

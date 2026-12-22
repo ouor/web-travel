@@ -9,7 +9,7 @@ export function splatTexture() {
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     if (heightGrid[j * GW + i] < -900) continue; const x = GX + i * GS, z = GZ + j * GS, o = (j * GW + i) * 4, r = roadDist(x, z), w = x > -14 && x < 74 && z > -16 && z < 84 ? streamAt(x, z) : null, p = Math.hypot(x - POOL.x, z - POOL.z) - POOL.r;
     let town = 0; for (const h of HOUSES) town = Math.max(town, 1 - Math.hypot(x - h.x, z - h.z) / 14); town = Math.max(town, 1 - Math.hypot(x - PLAZA.x, z - PLAZA.z) / 15); let door = 9; for (const h of HOUSES) door = Math.min(door, Math.hypot(x - h.x, z - h.z) - Math.max(h.a, h.b) - 0.35); for (const [q, R] of [[RUINS, 2.9], [LOOK, 4.0], [OBS, 3.8], [MILL, 3.9]]) door = Math.min(door, Math.hypot(x - q.x, z - q.z) - R);
-    d[o] = 255 * clamp(0.5 - Math.min(r, door + 0.4) / 1.8); d[o + 1] = 255 * ss(0.05, 0.4, town); d[o + 2] = 255 * Math.max(w ? 1 - ss(w.w - 0.1, w.w + 1.5, w.d) : 0, 1 - ss(-0.2, 1.4, p)); d[o + 3] = 255 * Math.max(1 - ss(6, 17, Math.hypot(x - TREE.x, z - TREE.z)), 0);
+    d[o] = 255 * clamp(0.5 - Math.min(r, door + 0.4) / 1.8); d[o + 1] = 255 * ss(0.05, 0.4, town); d[o + 2] = 255 * Math.max(w ? 1 - ss(w.w - 0.1, w.w + 0.95, w.d) : 0, 1 - ss(-0.2, 1.0, p)); d[o + 3] = 255 * Math.max(1 - ss(6, 17, Math.hypot(x - TREE.x, z - TREE.z)), 0);
   }
   const t = new THREE.DataTexture(d, GW, GH); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
@@ -25,11 +25,12 @@ function groundMat(uni, mats) {
 {vec2 p=vWP.xz;vec4 s=texture2D(uSplat,mapUv(p));vec3 b=texture2D(uBrush,p*.13).rgb,c=texture2D(uBrush,p*.52+.2).rgb;float d=distance(vWP,cameraPosition),field;vec3 g=meadow(p,field);
  g*=.8+.4*c.g*(1.-smoothstep(20.,70.,d))+.2*smoothstep(20.,70.,d);g=mix(g,g*vec3(1.35,1.28,1.1)+.015,gust(p)*smoothstep(8.,60.,d)*.75);
  // 멀리서는 꽃밭을 점점이 찍는다
- float fl=smoothstep(.61,.7,texture2D(uBrush,p*.33).g)*field*smoothstep(26.,60.,d)*(1.-s.r)*(1.-s.b);float hue=texture2D(uBrush,p*.009+.7).b;g=mix(g,hue<.45?vec3(.85,.80,.62):hue<.62?vec3(.80,.30,.22):vec3(.36,.42,.82),fl*.6);
+ float fl=smoothstep(.54,.66,texture2D(uBrush,p*.23).g)*field*smoothstep(26.,60.,d)*(1.-s.r)*(1.-s.b);float hue=texture2D(uBrush,p*.009+.7).b;g=mix(g,hue<.45?vec3(.85,.80,.62):hue<.62?vec3(.80,.30,.22):vec3(.36,.42,.82),fl*.72);
  g=mix(g,g*vec3(.62,.72,.78),s.a*.55);
+ g=mix(g,hue<.45?vec3(.62,.60,.36):hue<.62?vec3(.60,.33,.17):vec3(.30,.36,.52),field*.30*smoothstep(20.,70.,d)*(1.-s.r)*(1.-s.b)*(1.-s.a));
  float e=s.r+(b.b-.5)*.22+(c.r-.5)*.2,pm=smoothstep(.38,.6,e);vec3 st=texture2D(uPave,p/2.7).rgb,dirt=mix(vec3(.44,.34,.215),vec3(.60,.48,.31),b.r*.6+c.g*.4);
  float lay=mix(smoothstep(.62,.7,texture2D(uBrush,p*.05+.1).b)*.0,1.,smoothstep(.2,.55,s.g+(b.b-.5)*.5));vec3 way=mix(dirt,st*.86*(.86+.28*c.g),lay);g=mix(g,way,pm);
- float bk=smoothstep(.25,.7,s.b+(c.r-.5)*.4);vec3 peb=mix(texture2D(uPave,p/1.3+.4).rgb*vec3(.72,.74,.74),vec3(.33,.37,.27),.35*b.g);g=mix(g,peb,bk*(1.-pm*.4));
+ float bk=smoothstep(.25,.7,s.b+(c.r-.5)*.4);vec3 peb=mix(texture2D(uPave,p/.62+.4).rgb*vec3(.66,.67,.66),vec3(.34,.36,.24),smoothstep(.35,.7,b.b*.6+c.g*.4)*.75);g=mix(g,peb,bk*(1.-pm*.4));
  float sl=normalize(vWN).y;g=mix(g,mix(vec3(.36,.30,.24),vec3(.52,.44,.35),c.r),smoothstep(.8,.62,sl+(b.r-.5)*.2)*.8*(1.-bk));
  diffuseColor.rgb=g;gBr=(c.r-.5)*.22*(1.-pm*.4);normal=normalize(normal+(viewMatrix*vec4(b.r-.5,0.,b.g-.5,0.)).xyz*.22);}` });
 }

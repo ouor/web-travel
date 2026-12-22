@@ -23,22 +23,22 @@ function surface(x, z, y) {
 
 export default {
   height, surface, roads: ROADS, seed: 7, snow: 0, bound: BOUND, ceiling: 300, lighting, times: ['day', 'dusk', 'night'],
-  spawn: { x: -19.6, z: 77, yaw: Math.PI }, title: { from: [122, 12, 112], to: [10, 8, -4] },
+  spawn: { x: -19.6, z: 77, yaw: Math.PI }, title: { from: [104, 9.5, 107], to: [3, 12.5, -2] },
   weather: { wind: 0.55, breath: false },
   places: [{ n: '하늘섬 마을', x: PLAZA.x, z: PLAZA.z, r: 9 }, { n: '큰 나무', x: TREE.x, z: TREE.z, r: 14 }, { n: '풍차 언덕', x: MILL.x, z: MILL.z, r: 10 }, { n: '선돌 터', x: RUINS.x, z: RUINS.z, r: 13 }, { n: '구름 전망대', x: LOOK.x, z: LOOK.z, r: 8 }, { n: '별 보는 집', x: OBS.x, z: OBS.z, r: 9 }],
 
   async build({ world, step }) {
     who.pos = who.player = null; const sky = fetchSky(); await step(0.03); const uni = makeUniforms(), mats = makeMats(world, uni); uni.uHT.value = world.own(heightTexture(heightGrid)); uni.uSplat.value = world.own(splatTexture());
     await step(0.2); const { FAR } = buildGround(world, uni, mats); await step(0.4); const tree = greatTree(world, mats); await step(0.55); const plants = buildPlants(world, uni, mats, tree, FAR);
-    const anim = {}; await step(0.6); buildVillage(world, mats, anim); await step(0.68); const home = buildHome(world, mats, anim); buildMill(world, mats, anim); await step(0.75); buildObservatory(world, mats, anim); buildRuins(world, uni, mats, anim); buildLookout(world, mats, anim);
+    const anim = { hollow: Object.assign(tree.hollow, { face: tree.face }) }; await step(0.6); buildVillage(world, mats, anim); await step(0.68); const home = buildHome(world, mats, anim); buildMill(world, mats, anim); await step(0.75); const obs = buildObservatory(world, mats, anim); buildRuins(world, uni, mats, anim); buildLookout(world, mats, anim);
     await step(0.85); const bridge = buildBridge(world, mats); buildWater(world, uni, anim, FAR); buildEdges(world, bridge.gate); await step(0.92); buildSky(world, await sky); buildLife(world, uni, mats, { tree, anim, home, bridge });
     // 먼 그림자: 시간대마다 한 장
-    const shade = {}, spots = [...tree.shade, [TREE.x, TREE.z, 8, 4, 0.7], ...plants.shade]; for (const id in lighting) { const { az, el } = lighting[id], a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; shade[id] = world.own(farShade(spots, V3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)))); } uni.uFar.value = uni.uFar2.value = shade.day;
+    uni.uRoomA.value.set(home.h.x, home.h.z, home.h.y + 2.75, 3.2); uni.uRoomB.value.set(OBS.x, OBS.z, obs.y0 + 6.2, 3.28); const shade = {}, spots = [...tree.shade, [TREE.x, TREE.z, 8, 4, 0.7], ...plants.shade]; for (const id in lighting) { const { az, el } = lighting[id], a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; shade[id] = world.own(farShade(spots, V3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)))); } uni.uFar.value = uni.uFar2.value = shade.day;
     let tod = 'day'; const f = V3();
     world.onUpdate(({ dt, player, camera, T, timeOfDay, live }) => {
       who.player = player; who.pos = player.pos; const g = height(player.pos.x, player.pos.z); world.def.ceiling = CEILING - g;
       if (timeOfDay !== tod) { uni.uFar.value = uni.uFar2.value; uni.uFar2.value = shade[timeOfDay]; uni.uFarK.value = 0; tod = timeOfDay; } uni.uFarK.value = Math.min(1, uni.uFarK.value + dt * 0.8);
-      camera.getWorldDirection(f); uni.uCam.value.copy(camera.position); uni.uFwd.value.set(f.x, f.z); uni.uPl.value.copy(player.pos); if (!live) uni.uPl.value.y = -999; uni.uLamp.value = T.lamp; uni.uGlowK.value = Math.max(0, (T.lamp - 0.3) / 0.7) * 0.5; uni.uShadeAmt.value = 1 - T.moon * 0.6;
+      camera.getWorldDirection(f); uni.uCam.value.copy(camera.position); uni.uFwd.value.set(f.x, f.z); uni.uPl.value.copy(player.pos); if (!live) uni.uPl.value.y = -999; uni.uLamp.value = T.lamp; uni.uGlowK.value = Math.max(0, (T.lamp - 0.3) / 0.7) * 0.8; uni.uShadeAmt.value = 1 - T.moon * 0.6;
       const s = world.def.spawn; if (live) uni.uFocus.value.set(player.pos.x, player.pos.z).addScaledVector(uni.uFwd.value.clone().normalize(), 18); else uni.uFocus.value.set(s.x + Math.sin(s.yaw) * 16, s.z + Math.cos(s.yaw) * 16);
       mats.window.emissiveIntensity = 0.05 + 0.95 * T.lamp; mats.bulb.emissiveIntensity = 0.1 + 2.2 * T.lamp; plants.herd.update(camera, player.pos);
     });
