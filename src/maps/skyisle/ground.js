@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, V3, clamp, fbm, lerp, noise, rng, ss } from '../../lib/util.js';
+import { M, V3, clamp, lerp, noise, rng, ss } from '../../lib/util.js';
 import { Mesher, patch } from './gfx.js';
 import { EAST, ENDS, FALL, GH, GS, GW, GX, GZ, HOUSES, ISLES, ISLETS, Isle, LOOK, MAIN, MILL, OBS, PLAZA, POOL, RUINS, SEA, STEP_UP, TREE, gy, heightGrid, roadDist, streamAt, topOf, who } from './layout.js';
 
@@ -73,14 +73,14 @@ export function buildGround(world, uni, mats) {
   for (let i = 0; i < 260; i++) { const x = r.range(-12, 70), z = r.range(-10, 80), w = streamAt(x, z); if (MAIN.inset(x, z) < 1.4 || w.d < w.w - 0.35 || w.d > w.w + 0.7 || roadDist(x, z) < 0.6) continue; put(x, z, r.range(0.16, 0.5), 0.7, 0.35, false); }
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const t = V3(-Math.sin(FALL.a), 0, Math.cos(FALL.a)), o = s * (1.95 + k * 0.75), n = -k * 0.35 - 0.4; put(FALL.x + t.x * o + Math.cos(FALL.a) * n, FALL.z + t.z * o + Math.sin(FALL.a) * n, 1.05 - k * 0.12, 0.9, 0.3, false); }
   for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283 + r.range(-0.1, 0.1), d = POOL.r + r.range(-0.05, 0.6), x = POOL.x + Math.cos(a) * d, z = POOL.z + Math.sin(a) * d; if (streamAt(x, z).d < 1.5 || roadDist(x, z) < 0) continue; put(x, z, r.range(0.25, 0.6), 0.7, 0.4, false); }
-  rocks.forEach((m) => m.mesh(scene, mats.rock)); void fbm; void OBS; return { FAR };
+  rocks.forEach((m) => m.mesh(scene, mats.rock)); return { FAR };
 }
 
 /** 가장자리의 부드러운 멈춤, 옆과 밑에서 날아드는 사람을 막는 바위 층 */
 export function buildEdges(world, gate) {
   for (const isle of ISLES) {
     const stop = { get top() { return who.player?.flying ? -1e9 : 1e9; }, bottom: -1e9, thin: true, inside: () => false, push(p) { const dx = p.x - isle.x, dz = p.z - isle.z, d = Math.hypot(dx, dz); if (d < isle.r * 0.6 || d > isle.max + 0.6 || p.y < isle.h0 - STEP_UP) return; const lim = isle.R(Math.atan2(dz, dx)) - 0.95; if (d > lim && d < lim + 1.6 && !gate(p.x, p.z)) { p.x = isle.x + (dx / d) * lim; p.z = isle.z + (dz / d) * lim; } } };
-    const near = (o, shape, r0) => { for (let a = Math.floor((isle.x - isle.max - 2) / 6); a <= (isle.x + isle.max + 2) / 6; a++) for (let b = Math.floor((isle.z - isle.max - 2) / 6); b <= (isle.z + isle.max + 2) / 6; b++) { const x = a * 6 + 3, z = b * 6 + 3, e = isle.inset(x, z); if (e > -7 && e < r0) world.register(shape, x, z, 0.1); } void o; };
+    const near = (o, shape, r0) => { for (let a = Math.floor((isle.x - isle.max - 2) / 6); a <= (isle.x + isle.max + 2) / 6; a++) for (let b = Math.floor((isle.z - isle.max - 2) / 6); b <= (isle.z + isle.max + 2) / 6; b++) { const x = a * 6 + 3, z = b * 6 + 3, e = isle.inset(x, z); if (e > -7 && e < r0) world.register(shape, x, z, 0.1); } };
     near(0, stop, 9); const full = isle.deep * 1.32 + 6; let top = isle.h0 - STEP_UP + 0.46, k = 0;
     while (top > isle.h0 - full && top > SEA) { const t = top, bottom = t - (k ? 5 : 3.2), mid = (t + bottom) / 2, rock = (x, z) => { const e = isle.inset(x, z); return e > (t > isle.h0 - 4 ? -0.4 : 0) && (t > isle.h0 - 4 || isle.under(x, z) < mid); };
       near(0, { top: t, bottom, inside: (x, z, pad) => { const dx = x - isle.x, dz = z - isle.z, d = Math.hypot(dx, dz) || 1; return d > isle.max + 1 ? false : rock(x - (dx / d) * pad, z - (dz / d) * pad); }, push(p, R) { const dx = p.x - isle.x, dz = p.z - isle.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; if (d > isle.max + 1) return; for (let q = 0; q < 24 && rock(p.x - ux * R, p.z - uz * R); q++) { p.x += ux * 0.2; p.z += uz * 0.2; } } }, 1e9); top = bottom; k++; }

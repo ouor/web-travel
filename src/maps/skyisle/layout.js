@@ -101,7 +101,7 @@ export const ROADS = [
 for (const h of HOUSES) { const x = h.x + Math.sin(h.rot) * (h.b + 0.7), z = h.z + Math.cos(h.rot) * (h.b + 0.7); let b = 1e9, q = null; for (const r of ROADS) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; q = p; } } { const d = Math.hypot(PLAZA.x - x, PLAZA.z - z) - PLAZA.r; if (d < b) { b = d; q = [PLAZA.x + ((x - PLAZA.x) * PLAZA.r) / (d + PLAZA.r), PLAZA.z + ((z - PLAZA.z) * PLAZA.r) / (d + PLAZA.r)]; } } if (b > 1 && b < 13) ROADS.push(path([[x, z], [(x + q[0]) / 2 + Math.sin(h.rot) * 0.5, (z + q[1]) / 2 + Math.cos(h.rot) * 0.5], [q[0], q[1]]], 0.55)); }
 const roadNear = new Near(ROADS.flatMap((r) => segsOf(r.pts, r.w)));
 export function roadDist(x, z) { return Math.min(roadNear.dist(x, z), Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r); }
-for (const p of PADS) { p.y = 0; const e = MAIN.inset(p.x, p.z); void e; }
+for (const p of PADS) { p.y = 0; const e = MAIN.inset(p.x, p.z); }
 // 집터의 높이는 집터가 없는 땅에서 잰다
 { const list = PADS.splice(0); const ys = list.map((p) => { const w = streamAt(p.x, p.z); return Math.max(MAIN.top(p.x, p.z), w.d < 12 ? w.y + 0.5 : 0); }); list.forEach((p, i) => { p.y = p.x === LOOK.x ? LOOK.y - 0.04 : ys[i]; }); PADS.push(...list); }
 

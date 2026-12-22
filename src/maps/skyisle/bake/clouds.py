@@ -95,7 +95,7 @@ def sea(N=1024):
 def main():
     sea()
     if 'sea' in sys.argv: return
-    q = 1.0; N = int(2048 * q); h = N // 2; at = torch.zeros((7, N, N * 2), device=D)
+    N = 2048; h = N // 2; at = torch.zeros((7, N, N * 2), device=D)
     def put(im, x, y): im = spread(paint(im)); at[:, y:y + im.shape[1], x:x + im.shape[2]] = im
     put(render(3, N, N, HERO, 1, S=0.62), 0, 0); put(render(8, h, h, TOWER, 1), N, 0); put(render(21, h, h, HEAP, 1), N + h, 0); put(render(34, N, h, BANK, 2, S=0.8), N, h)
     a = (at[[0, 1, 2, 6]].permute(1, 2, 0) * 255 + 0.5).clamp(0, 255).byte().cpu().numpy(); b = F.interpolate(at[None, [3, 5, 4]], scale_factor=0.5, mode='area')[0]; b = (b.permute(1, 2, 0) * 255 + 0.5).clamp(0, 255).byte().cpu().numpy()

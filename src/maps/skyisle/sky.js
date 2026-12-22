@@ -37,7 +37,7 @@ export function buildSky(world, tex) {
   // ── 하늘
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), own(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 d;${MOODS}${NOISE}
 void main(){vec3 r=normalize(d);float y=max(r.y,0.);vec3 c=mix(m_haze,m_mid,smoothstep(0.,.24,y));c=mix(c,m_hi,smoothstep(.1,.78,y));float s=max(dot(r,uSunDir),0.);
- c=mix(c,m_glow,saturate(m_gk*(pow(s,5.)*.45+pow(s,40.)*.5)*(1.-.6*y)));
+ c=mix(c,m_glow,min(1.,m_gk*(pow(s,5.)*.45+pow(s,40.)*.5)*(1.-.6*y)));
  // 붓으로 길게 그은 새털구름
  vec2 q=r.xz/(y+.22);float n=fbm2(vec2(q.x*.8+q.y*.35,q.y*3.2-q.x*.9)+uTime*.0016);float w=smoothstep(.52,.86,n)*smoothstep(.12,.4,y)*(1.-smoothstep(.55,.95,y));c=mix(c,mix(m_half,m_lit,.6),w*.42*(1.-m_star*.7));
  if(m_star>.02){vec3 ax=normalize(vec3(.55,.42,-.72));float b=dot(r,ax),along=atan(dot(r,normalize(cross(ax,vec3(0.,1.,0.)))),dot(r,normalize(cross(ax,cross(ax,vec3(0.,1.,0.))))));float f=fbm2(vec2(along*5.,b*9.)+3.),f2=fbm2(vec2(along*13.,b*24.)+9.);float band=exp(-pow(b*3.2+(f-.5)*.55,2.)*2.4);float dust=smoothstep(.45,.75,f2)*exp(-pow(b*8.+(f-.5)*1.6,2.));
@@ -45,7 +45,7 @@ void main(){vec3 r=normalize(d);float y=max(r.y,0.);vec3 c=mix(m_haze,m_mid,smoo
   for(int i=0;i<2;i++){vec3 p=r*(i==0?170.:330.);vec3 c0=floor(p);float h=h13(c0+float(i)*7.);float th=(i==0?.9965:.992)-band*.012;float st=step(th,h)*smoothstep(.42,.05,length(fract(p)-.5));c+=st*up*(i==0?1.3:.55)*(.65+.35*sin(uTime*1.7+h*900.))*mix(vec3(.75,.85,1.2),vec3(1.2,1.,.8),h13(c0+3.));}
   float m=smoothstep(.99958,.99966,s);vec3 a=normalize(cross(uSunDir,vec3(0,1,0))),e=cross(a,uSunDir);vec2 mp=vec2(dot(r,a),dot(r,e))*42.;c+=vec3(.25,.33,.6)*(pow(s,500.)*.7+pow(s,60.)*.22)*m_star;c=mix(c,vec3(1.,1.02,.94)*(.78+.3*n2(mp*2.6+5.)),m*m_star);}
  else{float m=smoothstep(.99935,.9996,s);c=mix(c,m_glow*1.6,m);}
- c=mix(c,m_haze,smoothstep(.05,-.01,r.y));gl_FragColor=vec4(c,1.);}`.replace('saturate(m_gk', 'min(1.,m_gk').replace('*(1.-.6*y)));', '*(1.-.6*y)));') }))); dome.frustumCulled = false; dome.renderOrder = -9; world.scene.add(dome);
+ c=mix(c,m_haze,smoothstep(.05,-.01,r.y));gl_FragColor=vec4(c,1.);}` }))); dome.frustumCulled = false; dome.renderOrder = -9; world.scene.add(dome);
   // ── 구름바다: 가운데는 촘촘하고 멀수록 성긴 원판
   const NR = 96, NA = 200, pos = [], idx = []; for (let j = 0; j <= NR; j++) { const r = 1430 * Math.pow(j / NR, 1.9) + j * 0.6; for (let i = 0; i < NA; i++) { const a = (i / NA) * 6.28318; pos.push(Math.cos(a) * r, SEA, Math.sin(a) * r); } } for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = j * NA + i, b = j * NA + ((i + 1) % NA), c = a + NA, d = b + NA; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);

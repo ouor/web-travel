@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V3, clamp, lerp, rng, ss } from '../../lib/util.js';
 import { sing } from '../../kit/songs.js';
 import { Mesher, patch } from './gfx.js';
-import { FALL, LOOK, MILL, RUINS, SEA, STEP_UP, TREE, gy, isleAt, land, streamAt } from './layout.js';
+import { FALL, RUINS, SEA, STEP_UP, TREE, gy, isleAt, land, streamAt } from './layout.js';
 
 /** 큰 나무에서 바람을 타고 흩날리는 꽃잎. 자리는 셰이더가 시간으로 셈한다 */
 function petals(world, uni, tree) {
@@ -47,10 +47,10 @@ export function buildLife(world, uni, mats, { tree, anim, home, bridge }) {
     // ── 날기와 떨어지기
     const isle = isleAt(p.x, p.z); if (!player.flying && player.grounded && isle && isle.inset(p.x, p.z) > 2 && p.y > isle.h0 - 0.5 && !bridge.gate(p.x, p.z)) safe.copy(p);
     if (res) { // 바람이 떨어진 사람을 받아 마지막에 섰던 자리로 데려다 놓는다
-      res.t = Math.min(1, res.t + dt / res.T); const k = ss(0, 1, res.t), a = res.a, b = safe, h = Math.max(a.y, b.y) + 7; player.flying = res.t < 1; player.vy = 0; player.climb = 0; player.speed = 0; const out = Math.sin(Math.PI * k) * 10, il = Math.hypot(b.x - res.c.x, b.z - res.c.z) || 1; p.set(lerp(a.x, b.x, ss(0.42, 1, res.t)) + ((a.x - res.c.x) / (Math.hypot(a.x - res.c.x, a.z - res.c.z) || 1)) * out * (1 - k), lerp(lerp(a.y, h, ss(0, 0.5, res.t)), b.y, ss(0.5, 1, res.t)), lerp(a.z, b.z, ss(0.42, 1, res.t)) + ((a.z - res.c.z) / (Math.hypot(a.x - res.c.x, a.z - res.c.z) || 1)) * out * (1 - k)); void il; if (res.t >= 1) { p.copy(safe); player.flying = false; player.grounded = true; res = null; } return; }
+      res.t = Math.min(1, res.t + dt / res.T); const k = ss(0, 1, res.t), a = res.a, b = safe, h = Math.max(a.y, b.y) + 7; player.flying = res.t < 1; player.vy = 0; player.climb = 0; player.speed = 0; const out = Math.sin(Math.PI * k) * 10, il = Math.hypot(b.x - res.c.x, b.z - res.c.z) || 1; p.set(lerp(a.x, b.x, ss(0.42, 1, res.t)) + ((a.x - res.c.x) / (Math.hypot(a.x - res.c.x, a.z - res.c.z) || 1)) * out * (1 - k), lerp(lerp(a.y, h, ss(0, 0.5, res.t)), b.y, ss(0.5, 1, res.t)), lerp(a.z, b.z, ss(0.42, 1, res.t)) + ((a.z - res.c.z) / (Math.hypot(a.x - res.c.x, a.z - res.c.z) || 1)) * out * (1 - k)); if (res.t >= 1) { p.copy(safe); player.flying = false; player.grounded = true; res = null; } return; }
     if (!player.flying && !player.sitting && p.y < -20 && (!isle || p.y < isle.h0 - 4)) { res = { t: 0, T: clamp(Math.hypot(p.x - safe.x, p.y - safe.y, p.z - safe.z) / 22, 2.4, 6), a: p.clone(), c: isle ?? { x: 0, z: 0 } }; sound.burst(500, 1.6, 0.12, 0.5); return; }
     if (player.flying) { const lo = SEA + 5.5; if (p.y < lo) { p.y += (lo - p.y) * (1 - Math.exp(-3.5 * dt)); p.y = Math.max(p.y, SEA + 3.5); if (player.climb < 0) player.climb *= Math.exp(-6 * dt); }
       if (isle && p.y < isle.h0 - STEP_UP) { const u = isle.under(p.x, p.z) - 1.55; if (p.y > u && p.y < u + 4) { p.y = u; player.climb = Math.min(player.climb, 0); } } }
   });
-  void LOOK; void MILL; void mats;
+ 
 }
