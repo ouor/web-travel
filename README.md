@@ -14,6 +14,8 @@
 | ![](src/maps/gangnam/thumb.webp)<br>**테헤란로**<br>강남역에서 삼성역까지, 비에 젖은 도심 | ![](src/maps/hanabi/thumb.webp)<br>**여름 불꽃축제**<br>일본 시골 강가의 노점과 불꽃놀이 |
 | ![](src/maps/haison/thumb.webp)<br>**잊힌 마을**<br>숲에 잠긴 일본 폐마을과 폐신사 | ![](src/maps/canada/thumb.webp)<br>**단풍 원시림**<br>캐나다의 오래된 가을 숲 |
 | ![](src/maps/shinjuku/thumb.webp)<br>**신주쿠역**<br>밤거리와 개찰구, 탈 수 있는 열차 | ![](src/maps/gyeongbu/thumb.webp)<br>**경부선 열차**<br>서울에서 부산까지 달리는 기차 안 |
+| ![](src/maps/taecho/thumb.webp)<br>**태초의 지구**<br>생명이 막 나타난 온천 골짜기와 화산 바다 | ![](src/maps/mill/thumb.webp)<br>**증기의 도시**<br>산업혁명기 영국의 운하와 면직 공장 |
+| ![](src/maps/skyisle/thumb.webp)<br>**하늘섬**<br>구름바다 위에 떠 있는 고목과 마을 | |
 
 ## 조작
 
