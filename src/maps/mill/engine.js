@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../../lib/util.js';
-import { Geo, V3, seed, tint, wall } from './geo.js';
+import { Geo, M, V3, seed, tint, wall } from './geo.js';
 import { BOILER, ENGINE, land } from './layout.js';
 import { gable, sides } from './arch.js';
 import { bench } from './canal.js';
@@ -60,15 +60,58 @@ function movers(s, mats) {
 }
 export const engineNear = (p) => clamp(1 - Math.hypot(Math.max(0, ENGINE.x0 - p.x, p.x - ENGINE.x1), Math.max(0, ENGINE.z0 - p.z, p.z - ENGINE.z1), Math.max(0, p.y - 9)) / 40) ** 1.7;
 
+/** 원판에 네모 구멍을 뚫은 앞판. holes: [x0, x1, y0, y1][] */
+function plate(G, mt, R, z, holes, n = 28) {
+  const xs = [...new Set([...Array.from({ length: n + 1 }, (_, i) => -R * Math.cos((i / n) * Math.PI)), ...holes.flatMap((h) => [h[0], h[1]])])].sort((a, b) => a - b), e = (x) => Math.sqrt(Math.max(0, R * R - x * x));
+  for (let i = 0; i < xs.length - 1; i++) { const a = xs[i], b = xs[i + 1], c = (a + b) / 2, cut = holes.filter((h) => c > h[0] && c < h[1]).sort((p, q) => p[2] - q[2]); let lo = [-e(a), -e(b)]; for (const h of [...cut, null]) { const hi = h ? [h[2], h[2]] : [e(a), e(b)]; if (hi[0] - lo[0] > 1e-4 || hi[1] - lo[1] > 1e-4) G.quad(mt, [a, lo[0], z], [b, lo[1], z], [b, hi[1], z], [a, hi[0], z], [a, lo[0], b, lo[1], b, hi[1], a, hi[0]]); if (h) lo = [h[3], h[3]]; } }
+}
+/**
+ * 랭커셔 보일러의 앞면. 벽돌에 묻힌 큰 통 아래쪽에 화로 둘이 나란히 들었다. 원점은 벽면의 바닥, +z 가 화부 쪽
+ * lit: 문을 열고 석탄을 넣는 쪽(-1, 1). 0 이면 둘 다 닫혀 틈으로만 불빛이 샌다
+ */
+function boilerFront(s, x, zb, lit, i) {
+  const F = s.put(x, zb, Math.PI, 0), PI = Math.PI, R = 1.4, Y = 1.86, r = s.r, body = { ...m.iron, c: [0.03, 0.031, 0.034], q: 0.22 }, dark = { ...m.iron, c: [0.02, 0.02, 0.021], q: 0.1 }, ember = (k, q) => glow(0xff7a22, k, 2, q);
+  const ring = (y, x, r0, r1, z0, z1, mt = body, n = 40) => { F.lathe(mt, x, y, z0, [[r1, 0], [r1, z1 - z0]], n, { rx: PI / 2 }); F.lathe(mt, x, y, z0, [[r1, z1 - z0], [r0, z1 - z0]], n, { rx: PI / 2 }); }, bolts = (y, x, rr, z, n, w = 0.026, ph = 0) => { for (let k = 0; k < n; k++) { const a = ph + (k / n) * 6.2832; F.lathe(body, x + Math.cos(a) * rr, y + Math.sin(a) * rr, z, [[w, 0], [w * 0.75, w * 0.6], [0, w * 0.85]], 6, { rx: PI / 2 }); } };
+  // 벽돌에 두른 아치, 통의 테두리 쇠띠와 두 줄 리벳, 한 겹 들어간 앞판
+  for (let k = 0; k < 44; k++) { const a = (k / 44) * 6.2832, b = ((k + 1) / 44) * 6.2832, p = (q, d) => [Math.cos(q) * d, Y + Math.sin(q) * d, 0.03]; if (Y + Math.sin(a) * (R + 0.26) < 0.02) continue; F.quad(tint(m.brick, 0.8 + 0.3 * r()), p(a, R - 0.01), p(a, R + 0.25), p(b, R + 0.25), p(b, R - 0.01), [0, k * 0.21, 0.24, k * 0.21, 0.24, k * 0.21 + 0.21, 0, k * 0.21 + 0.21]); }
+  ring(Y, 0, R - 0.17, R, 0, 0.3); F.lathe(body, 0, Y, 0.14, [[R - 0.17, 0.16], [R - 0.17, 0]], 40, { rx: PI / 2 }); bolts(Y, 0, R - 0.045, 0.3, 46); bolts(Y, 0, R - 0.125, 0.3, 46, 0.026, 0.068);
+  F.at(M(x, Y, zb, 0, PI)); plate(F, dark, R - 0.16, 0.15, []); F.at(M(x, 0, zb, 0, PI)); // 화로와 문은 이 위에 얹힌다
+  for (const y of [Y + 0.42, Y + 0.47]) for (let q = -1.05; q <= 1.06; q += 0.105) if (Math.hypot(q, y - Y) < R - 0.22) F.lathe(body, q, y, 0.15, [[0.022, 0], [0.016, 0.014], [0, 0.019]], 6, { rx: PI / 2 }); for (const q of [-0.92, 0.88]) F.box(body, q, Y + 0.52, 0.17, 0.11, 0.5, 0.06, 0, 0, q * 0.35);
+  // 화로 둘
+  for (const e of [-1, 1]) {
+    const X = e * 0.6, y = Y - 0.36, open = lit === e, H = [[-0.29, 0.29, 0.0, 0.33], [-0.25, 0.25, -0.36, -0.11]], z = 0.44, hot = open ? 1 : 0.28; F.at(M(x, 0, zb, 0, PI));
+    ring(y, X, 0.5, 0.56, 0.15, 0.36, body, 30); bolts(y, X, 0.53, 0.36, 22, 0.02); ring(y, X, 0.4, 0.5, 0.15, z, dark, 30);
+    F.at(M(x, 0, zb, 0, PI).multiply(M(X, y, 0))); plate(F, body, 0.5, z, H, 20);
+    // 속: 벽돌 안벽과 벌건 석탄, 아래는 재가 떨어지는 구멍
+    for (const [a, b, c, d, back, k] of [[...H[0], 0.17, hot], [...H[1], 0.2, 0.16]]) { const w = tint(m.brickD, 0.5), top = k > 0.2; F.quad(w, [a, c, z], [a, c, back], [a, d, back], [a, d, z]); F.quad(w, [b, c, back], [b, c, z], [b, d, z], [b, d, back]); F.quad(w, [a, d, back], [b, d, back], [b, d, z], [a, d, z]); F.quad(m.cinder, [a, c, z], [b, c, z], [b, c, back], [a, c, back]); F.quad(top ? ember(hot * 0.8, X + c) : m.black, [a, c, back], [b, c, back], [b, d, back], [a, d, back]); }
+    if (open) for (let k = 0; k < 26; k++) F.box(k % 3 ? ember(r.range(0.5, 1), k) : m.coal, r.range(-0.24, 0.24), 0.01 + r() * 0.07, r.range(0.2, 0.4), 0.085, 0.07, 0.08, r() * 6, r(), r()); for (let k = -3; k <= 3; k++) F.box(dark, k * 0.066, -0.12, 0.3, 0.026, 0.05, 0.26); for (let k = 0; k < 12; k++) F.box(k % 4 ? m.cinder : ember(0.35, k + X), r.range(-0.2, 0.2), -0.36, r.range(0.26, 0.42), 0.08, 0.05, 0.07, r() * 6);
+    // 문짝: 두 겹 무쇠, 띠 경첩, 걸쇠, 바람 구멍. 닫힌 문 둘레로 가는 불빛이 샌다
+    const hx = e * 0.31, sw = open ? e * 1.95 : 0, D = M(x, 0, zb, 0, PI).multiply(M(X + hx, y, z + 0.03, 0, sw)), u = -e; F.at(D); F.box(body, u * 0.31, -0.022, 0.012, 0.62, 0.374, 0.035); F.box(dark, u * 0.31, 0.03, 0.045, 0.48, 0.27, 0.03);
+    for (const h of [0.055, 0.27]) { F.box(m.ironR, u * 0.21, h - 0.02, 0.068, 0.44, 0.045, 0.018); F.cyl(m.ironR, 0, h - 0.045, 0.02, 0.024, 0.024, 0.095, 8); for (const t of [0.1, 0.24, 0.38]) F.lathe(m.ironR, u * t, h, 0.077, [[0.016, 0], [0, 0.014]], 6, { rx: PI / 2 }); }
+    F.rod(m.steel, [u * 0.5, 0.165, 0.07], [u * 0.5, 0.165, 0.13], 0.012, 6); F.box(m.steel, u * 0.55, 0.15, 0.115, 0.2, 0.026, 0.02); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283; F.cyl(m.black, u * 0.31 + Math.cos(a) * 0.05, 0.165 + Math.sin(a) * 0.05, 0.0755, 0.011, 0.011, 0.001, 6, { rx: PI / 2 }); }
+    F.at(M(x, 0, zb, 0, PI).multiply(M(X, y, 0))); if (!open) { const g = ember(0.55, X); F.box(g, 0, -0.034, z + 0.012, 0.575, 0.01, 0.012); F.box(g, -e * 0.318, 0.05, z + 0.012, 0.008, 0.26, 0.012); }
+    F.box(body, 0, -0.42, z + 0.03, 0.62, 0.035, 0.16); if (open) s.lamp(x - X, y + 0.2, zb - 0.95, { i: 0.62, r: 0.5, c: 0xff8a44, floor: 0.8, R: 2.5 }); else s.light.glow(x - X, zb - 0.7, 0xff7a2c, 0.2, 1);
+  }
+  F.at(M(x, 0, zb, 0, PI));
+  // 수면계 한 쌍은 왼쪽으로 치우쳐 한 판에, 압력계는 관을 따라 따로 높이
+  for (const q of [-0.5, -0.3]) { const y = Y + 0.4; F.cyl({ ...m.white, q: 0 }, q, y + 0.1, 0.3, 0.013, 0.013, 0.36, 8); for (const h of [0.06, 0.46]) { F.rod(m.brass, [q, y + h, 0.15], [q, y + h, 0.33], 0.02, 8); F.cyl(m.brass, q, y + h - 0.045, 0.3, 0.028, 0.028, 0.09, 8); F.rod(m.brass, [q, y + h, 0.33], [q + 0.07, y + h - 0.05, 0.36], 0.008, 5); } F.rod(m.brass, [q, y + 0.02, 0.3], [q, y - 0.12, 0.3], 0.009, 5); }
+  { const X = 0.52, y = Y + 1.02; F.rod(m.copper, [X - 0.16, Y + 0.72, 0.16], [X - 0.16, Y + 0.72, 0.34], 0.013, 6); F.rod(m.copper, [X - 0.16, Y + 0.72, 0.34], [X, y - 0.1, 0.36], 0.013, 6); F.cyl(m.brass, X, y, 0.33, 0.145, 0.145, 0.06, 22, { rx: PI / 2 }); F.lathe(m.brass, X, y, 0.39, [[0.145, 0], [0.145, 0.014], [0.122, 0.014], [0.122, 0]], 22, { rx: PI / 2 }); s.sign('gauge', 0.25, 0.25, M(x, 0, zb, 0, PI).multiply(M(X, y, 0.394)), { wear: 0.1 }); }
+  // 급수관과 되막이 밸브, 바닥의 배수관
+  const wheelV = (a, b, c, R = 0.12) => { F.lathe(m.ironM, a, b, c, [[R - 0.014, 0], [R, 0.008], [R + 0.004, 0.02], [R - 0.014, 0.028]], 20, { rx: PI / 2 }); for (const t of [0, 2.094, 4.189]) F.rod(m.ironM, [a, b, c + 0.014], [a + Math.cos(t) * R, b + Math.sin(t) * R, c + 0.014], 0.009, 5); F.rod(m.steel, [a, b, c - 0.14], [a, b, c + 0.03], 0.012, 6); };
+  F.rod(m.copper, [1.62, 0.05, 0.16], [1.62, Y + 0.62, 0.16], 0.045, 10); F.rod(m.copper, [1.62, Y + 0.6, 0.16], [1.02, Y + 0.6, 0.24], 0.045, 10); F.lathe(m.brass, 1.32, Y + 0.44, 0.2, [[0.05, 0], [0.09, 0.07], [0.09, 0.24], [0.055, 0.31], [0.04, 0.36]], 14); wheelV(1.62, 1.1, 0.34, 0.09); F.cyl(m.brass, 1.62, 1.02, 0.16, 0.075, 0.075, 0.16, 12); F.rod(m.iron, [-0.02, 0.62, 0.15], [-0.02, 0.62, 0.42], 0.05, 10); F.rod(m.iron, [-0.02, 0.64, 0.4], [-0.02, 0.0, 0.4], 0.05, 10);
+  // 통 위의 마개 밸브에서 굵은 관으로
+  F.cyl(m.iron, -0.05, Y + R - 0.04, 0.42, 0.17, 0.15, 0.18, 16); F.cyl(m.iron, -0.05, Y + R + 0.12, 0.42, 0.24, 0.24, 0.07, 18); F.cyl(m.iron, -0.05, Y + R + 0.19, 0.42, 0.13, 0.13, 4.35 - Y - R - 0.2, 14); F.lathe(m.iron, -0.05, Y + R + 0.42, 0.42, [[0.13, 0], [0.22, 0.08], [0.22, 0.24], [0.13, 0.32]], 16); wheelV(-0.05, Y + R + 0.58, 0.82, 0.17); F.rod(m.steel, [-0.05, Y + R + 0.58, 0.6], [-0.05, Y + R + 0.58, 0.72], 0.02, 8);
+  // 화구 앞 무쇠 발판, 긁어 낸 재
+  for (let k = 0; k < 4; k++) F.box({ ...m.iron, q: 0.3 }, -1.2 + k * 0.8, 0.0, 1.0, 0.78, 0.035, 0.95); for (let k = 0; k < 16; k++) F.box(k % 4 ? m.cinder : m.coal, r.range(-0.95, 0.95), 0.03, r.range(0.55, 1.0), r.range(0.04, 0.12), 0.05, 0.07, r() * 6, r() * 0.4);
+}
 /** 보일러집. 마당으로 트인 앞에서 화구 셋이 벌겋게 달아 있다 */
 export function boilerHouse(s) {
   const { x0, x1, z0, z1, h } = BOILER, G = s.raw(-24, -33), O = sides(x0, x1, z0, z1), W = x1 - x0, b = seed(m.brickD, 6), r = s.r, front = [{ x: 3.0, y: 0, w: 4.4, h: 4.4, arch: 0.9, d: 0.5, sill: false }, { x: 8.6, y: 0, w: 4.4, h: 4.4, arch: 0.9, d: 0.5, sill: false }];
   wall(G, b, ...O.n, 0, h, front, { stone: m.stone }); wall(G, b, ...O.e, 0, h, []); wall(G, b, ...O.w, 0, h, []); wall(G, m.brickIn, [x0 + 0.4, z0 + 0.5], [x1 - 0.4, z0 + 0.5], 0, h, front.map((o) => ({ ...o, x: W - 0.4 - o.x })), { inner: true }); wall(G, m.brickIn, [x0 + 0.4, z1], [x0 + 0.4, z0 + 0.5], 0, h); wall(G, m.brickIn, [x1 - 0.4, z0 + 0.5], [x1 - 0.4, z1], 0, h); G.quad(m.plankD, [x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]); G.quad(m.cinder, [x0 + 0.4, 0.02, z1], [x1 - 0.4, 0.02, z1], [x1 - 0.4, 0.02, z0], [x0 + 0.4, 0.02, z0]); gable(G, m.slateB, x0, x1, z0, z1, h, 2.2, 'x', { wallM: b, over: 0.3 }); G.box(m.wood, (x0 + x1) / 2, h + 2.0, (z0 + z1) / 2, 4.4, 1.0, 2.2); gable(G, m.slateB, (x0 + x1) / 2 - 2.3, (x0 + x1) / 2 + 2.3, (z0 + z1) / 2 - 1.2, (z0 + z1) / 2 + 1.2, h + 3, 0.7, 'x', { over: 0.2 }); s.smokes.push({ p: V3((x0 + x1) / 2, h + 3.2, (z0 + z1) / 2), k: 0.75, d: 0.12, steam: 1 });
   const zb = -33.2; wall(G, seed(m.brickD, 9), [x1 - 0.4, zb], [x0 + 0.4, zb], 0, h);
-  for (const [i, x] of [-27.4, -23.8, -20.2].entries()) { // 보일러 앞면, 리벳, 불구멍
-    const F = s.put(x, zb, Math.PI, 0); F.lathe(m.iron, 0, 2.35, 0, [[1.42, 0], [1.42, 0.16], [1.3, 0.2], [0, 0.22]], 36, { rx: Math.PI / 2 }); for (let k = 0; k < 30; k++) { const a = (k / 30) * 6.283; F.box(m.iron, Math.cos(a) * 1.35, 2.32 + Math.sin(a) * 1.35, 0.17, 0.055, 0.055, 0.05); }
-    for (const q of [-0.58, 0.58]) { F.box(m.ironR, q, 1.38, 0.2, 0.84, 0.78, 0.1); const open = (i + (q > 0)) % 2; F.quad(glow(0xff8a26, open ? 0.85 : 0.4, 2, x + q), [q - 0.3, 1.5, 0.305], [q + 0.3, 1.5, 0.305], [q + 0.3, 2.04, 0.305], [q - 0.3, 2.04, 0.305]); if (open) { F.box(m.ironR, q + 0.36, 1.47, 0.62, 0.05, 0.6, 0.6); } else for (let k = 0; k < 4; k++) F.box(m.ironR, q, 1.5 + k * 0.145, 0.31, 0.64, 0.1, 0.03); F.quad(glow(0xff7420, 0.5, 2, q), [q - 0.34, 0.5, 0.012], [q + 0.34, 0.5, 0.012], [q + 0.34, 0.95, 0.012], [q - 0.34, 0.95, 0.012]); if (open) { s.lamp(x - q, 1.7, zb - 0.9, { i: 0.75, r: 0.8, c: 0xff7a2c, floor: 0.9, R: 2.6 }); } }
-    F.cyl(m.brass, -0.42, 3.0, 0.2, 0.17, 0.17, 0.07, 18, { rx: Math.PI / 2 }); F.cyl(m.brass, 0.3, 2.65, 0.26, 0.03, 0.03, 0.62, 8); F.rod(m.copper, [0, 3.76, 0.1], [0, 4.9, 0.1], 0.11, 12); F.rod(m.copper, [0, 4.9, 0.1], [0, 4.9, -3], 0.11, 12); }
+  for (const [i, x] of [-27.4, -23.8, -20.2].entries()) boilerFront(s, x, zb, [1, 0, -1][i], i);
+  // 세 보일러를 잇는 증기관. 석면 대신 노끈과 회반죽으로 감쌌다
+  { const P = s.raw(-24, zb), z = zb - 0.42, y = 4.35, lag = paint(0x9b9282, 0.9, 0.6); P.rod(lag, [x0 + 0.5, y, z], [x1 - 0.5, y, z], 0.19, 16); for (let x = x0 + 1.0; x < x1 - 0.6; x += 1.2) P.cyl(m.ironR, x, y, z, 0.205, 0.205, 0.05, 16, { rz: -Math.PI / 2 }); for (const x of [-25.6, -22.0]) { P.cyl(m.iron, x - 0.05, y, z, 0.29, 0.29, 0.1, 18, { rz: -Math.PI / 2 }); for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; P.cyl(m.ironR, x - 0.08, y + Math.sin(a) * 0.24, z + Math.cos(a) * 0.24, 0.022, 0.022, 0.16, 6, { rz: -Math.PI / 2 }); } } for (const x of [-28.9, -25.0, -21.4, -18.7]) { P.rod(m.ironR, [x, y + 0.15, z], [x, 6, z], 0.016, 5); P.cyl(m.ironR, x - 0.03, y, z, 0.21, 0.21, 0.06, 16, { rz: -Math.PI / 2 }); } }
   const heap = (x, z, R, H, mt = m.coal, n = 40) => { const g = s.raw(x, z), y = land(x, z), N = 18, K = 7, q = (i, j) => { const a = (i / N) * 6.283, t = j / K, d = R * t * (0.85 + 0.25 * Math.sin(a * 3 + x)); return [x + Math.cos(a) * d, y - 0.05 + H * Math.pow(1 - t, 0.85) * (0.9 + 0.2 * Math.sin(a * 5 + t * 9)), z - Math.sin(a) * d]; }; for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) g.quad(mt, q(i, j + 1), q(i + 1, j + 1), q(i + 1, j), q(i, j)); for (let i = 0; i < n; i++) { const a = r() * 6.28, d = R * r.range(0.3, 1.25), e = r.range(0.08, 0.26); g.box(mt, x + Math.cos(a) * d, y + Math.max(0, H * Math.pow(Math.max(0, 1 - d / R), 0.85)) - 0.03, z + Math.sin(a) * d, e, e * 0.75, e * 0.9, r() * 6, r() * 0.7, r() * 0.7); } s.world.addCyl(x, z, R * 0.72, y + H * 0.8); };
   heap(-28.4, -35.6, 0.95, 0.75, m.coal, 20); const g = s.raw(-24, -33); for (const x of [-22.1, -25.7]) { g.beam(m.wood, [x, 1.25, -34.0], [x + 0.35, 0.1, -34.7], 0.035); g.box(m.ironR, x + 0.4, 0.03, -34.85, 0.3, 0.04, 0.36, 0.4, 0.25); }
   s.block(x0, x0 + 0.4, z0, z1, h + 2); s.block(x1 - 0.4, x1, z0, z1, h + 2); s.block(x0, x1, zb, z1, h + 2); for (const [a, c] of [[x0, x0 + 0.8], [x0 + 5.2, x0 + 6.4], [x0 + 10.8, x1]]) s.block(a, c, z0, z0 + 0.5, h + 2); s.block(x0, x1, z0, z1, h + 2, 4.6); s.light.solid(x0, x1, z0, z1, h + 1.4); return heap;
