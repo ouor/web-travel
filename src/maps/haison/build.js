@@ -14,6 +14,7 @@ export function site(world, { x, z, rot = 0, y = height(x, z), tilt = null, B = 
     o, y, xz, B, world, rot, P: (mat, geo, at = null, color = null) => B.add(mat, geo, at ? o.clone().multiply(at) : o, color),
     at: (lx, ly, lz) => V3(lx, ly, lz).applyMatrix4(o), dir: (lx, ly, lz) => V3(lx, ly, lz).transformDirection(o), gy: (lx, lz) => height(...xz(lx, lz)) - y,
     wall: (lx, lz, hx, hz, top, bottom) => world.addBox(...xz(lx, lz), hx, hz, rot, y + top, bottom === undefined ? undefined : y + bottom), post: (lx, lz, r, top) => world.addCyl(...xz(lx, lz), r, y + top),
+    seat: (lx, ly, lz, yaw = 0) => { const [a, b] = xz(lx, lz); return world.addSeat({ x: a, z: b, y: y + ly, yaw: rot + yaw }); },
     cam: (lx, lz, hx, hz, y0, y1) => { const [a, b] = xz(lx, lz); world.camBox(a, 0, b, hx, hz, rot, y + y0, y + y1); }, lamp: (lx, ly, lz, l) => world.lights.push({ p: V3(lx, ly, lz).applyMatrix4(o), c: 0xffb878, i: 1, r: 0.5, ...l }), done: () => {
       if (!x && !z) return B.build(world.scene); // 마을 전체에 걸친 것은 따로 둔다
       const k = `${Math.round(x / 30)},${Math.round(z / 30)}`, to = ((world.zones ??= new Map()).get(k) ?? world.zones.set(k, new Batch()).get(k)).map; for (const [m, list] of B.map) to.has(m) ? to.get(m).push(...list) : to.set(m, list);

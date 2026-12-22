@@ -18,6 +18,7 @@ export function spot(world, x, z, rot = 0, y = world.height(x, z)) {
     wall: (lx, lz, hx, hz, top, bottom) => { const [a, b] = xz(lx, lz); world.addBox(a, b, hx, hz, rot, y + top, bottom === undefined ? undefined : y + bottom); },
     post: (lx, lz, rad, top) => { const [a, b] = xz(lx, lz); world.addCyl(a, b, rad, y + top); },
     lamp: (lx, ly, lz, l) => world.lights.push({ p: V3(lx, ly, lz).applyMatrix4(o), c: 0xffc288, i: 1, r: 0.5, ...l }),
+    seat: (lx, ly, lz, yaw = 0) => { const [a, b] = xz(lx, lz); world.addSeat({ x: a, z: b, y: y + ly, yaw: rot + yaw }); },
   };
 }
 
@@ -38,10 +39,10 @@ export function stoneBridge(world, { x: x0, z: z0, rot = 0, y = 0 }) {
 
 /** 단청 정자. 앞면만 트여 있다 */
 export function pavilion(world, { x: x0, z: z0, rot = 0, name = '정자' }) {
-  const { m, batch: B, r } = world, { o, y, P, wall, post, lamp } = spot(world, x0, z0, rot); P(m.stone, box(4.6, 0.35, 4.6), M(0, -0.05, 0)); wall(0, 0, 2.3, 2.3, 0.3);
+  const { m, batch: B, r } = world, { o, y, P, wall, post, lamp, seat } = spot(world, x0, z0, rot); P(m.stone, box(4.6, 0.35, 4.6), M(0, -0.05, 0)); wall(0, 0, 2.3, 2.3, 0.3);
   for (const a of [-1, 1]) for (const b of [-1, 1]) { P(m.wood, cyl(0.15, 0.13, 3.3, 12), M(a * 1.75, 0.3, b * 1.75), 0xb5523a); post(a * 1.75, b * 1.75, 0.18, 3); P(m.stone, cyl(0.26, 0.22, 0.2, 12), M(a * 1.75, 0.28, b * 1.75)); }
   for (let i = 0; i < 16; i++) P(m.pale, box(0.225, 0.07, 3.7), M(-1.74 + i * 0.232, 0.62, 0), r.pick([0xd3aa7a, 0xc69c6c, 0xb98f61])); for (const s of [-1, 1]) { P(m.wood, box(3.8, 0.2, 0.12), M(0, 0.48, s * 1.86)); P(m.wood, box(0.12, 0.2, 3.8), M(s * 1.86, 0.48, 0)); }
-  wall(0, 0, 1.88, 1.88, 0.69);
+  wall(0, 0, 1.88, 1.88, 0.69); for (const e of [-1.05, -0.35, 0.35, 1.05]) seat(e, 0.69, 1.68);
   for (const [x, z, ry] of [[-1.8, 0, Math.PI / 2], [1.8, 0, Math.PI / 2], [0, -1.8, 0]]) { for (const h of [0.75, 1.05, 1.22]) P(m.wood, box(3.4, 0.07, 0.08), M(x, h, z, 0, ry), 0xb5523a); for (let i = 0; i < 12; i++) P(m.wood, box(0.05, 0.35, 0.05), M(x, 0.72, z, 0, ry).multiply(M(-1.6 + i * 0.29, 0, 0)), 0x4f7a5c); wall(x, z, ry ? 0.08 : 1.7, ry ? 1.7 : 0.08, 1.35); }
   for (const s of [-1, 1]) { P(m.wood, box(4.2, 0.24, 0.2), M(0, 3.35, s * 1.75), 0x4f7a5c); P(m.wood, box(0.2, 0.24, 4.2), M(s * 1.75, 3.35, 0), 0x4f7a5c); }
   hanokRoof(B, m, { W: 3.1, D: 3.1, H: 2.0, t0: 0.9, Wg: 0.35, lift: 0.55, seed: 44, eave: 1.3 }, o.clone().multiply(M(0, 3.05, 0))); world.camBox(x0, 0, z0, 3.1, 3.1, rot, y + 3, y + 5); lamp(0, 2.7, 0, { i: 1.2 });
@@ -55,9 +56,9 @@ export function pagoda(world, { x, z, rot = 0 }) {
 
 /** 버스 정류장. lines: 안내판 글 */
 export function busStop(world, { x, z, rot = 0, lines = ['버스 정류장'] }) {
-  const { m, batch: B } = world, { o, P, wall, lamp } = spot(world, x, z, rot); P(m.conc, box(3.4, 0.14, 1.9), M(0, -0.03, 0)); P(m.brick, box(3.2, 2.3, 0.18), M(0, 0.1, -0.8)); for (const s of [-1, 1]) { P(m.brick, box(0.18, 2.3, 1.5), M(s * 1.51, 0.1, -0.12)); } P(m.conc, box(3.8, 0.16, 2.2), M(0, 2.38, 0)); snowSlab(B, m, o.clone().multiply(M(0, 2.54, 0)), 3.78, 2.18, 0.27);
+  const { m, batch: B } = world, { o, P, wall, lamp, seat } = spot(world, x, z, rot); P(m.conc, box(3.4, 0.14, 1.9), M(0, -0.03, 0)); P(m.brick, box(3.2, 2.3, 0.18), M(0, 0.1, -0.8)); for (const s of [-1, 1]) { P(m.brick, box(0.18, 2.3, 1.5), M(s * 1.51, 0.1, -0.12)); } P(m.conc, box(3.8, 0.16, 2.2), M(0, 2.38, 0)); snowSlab(B, m, o.clone().multiply(M(0, 2.54, 0)), 3.78, 2.18, 0.27);
   for (let i = 0; i < 3; i++) P(m.paleIn, box(2.5, 0.05, 0.13), M(0, 0.53, -0.62 + i * 0.16)); for (const s of [-1, 1]) P(m.concIn, box(0.14, 0.43, 0.42), M(s * 0.95, 0.1, -0.46)); board(B, T.sign(lines, { size: 100, bg: '#f3f0e6', fg: '#1f4f7c', border: '#1f4f7c' }), 1.5, 0.72, o.clone().multiply(M(0, 1.65, -0.68))); lamp(0, 2.15, 0.45, { i: 0.6, c: 0xffd9a0, r: 0.4 });
-  wall(0, -0.8, 1.65, 0.12, 9); for (const s of [-1, 1]) wall(s * 1.5, 0, 0.12, 0.8, 9); wall(0, -0.45, 1.25, 0.25, 0.58);
+  wall(0, -0.8, 1.65, 0.12, 9); for (const s of [-1, 1]) wall(s * 1.5, 0, 0.12, 0.8, 9); wall(0, -0.45, 1.25, 0.25, 0.58); for (const e of [-0.75, 0, 0.75]) seat(e, 0.58, -0.42);
 }
 
 /** 둥근 버스 표지판 */
@@ -158,7 +159,7 @@ export function greenhouse(world, { x, z, rot = 0, length = 14, seed = 1 }) {
 /** 드럼통 모닥불과 통나무 의자. logs: 의자를 둘 방향(라디안) */
 export function campfire(world, { x, z, logs = [0.6, 2.4, 4.3] }) {
   const { m } = world, { y, P, post } = spot(world, x, z); twoSided(P, m.metal, () => new THREE.CylinderGeometry(0.31, 0.3, 0.8, 20, 1, true), M(0, 0.4, 0), 0x6b4a38, 0x2c211b); for (const h of [0.05, 0.3, 0.55, 0.8]) P(m.metal, new THREE.TorusGeometry(0.31, 0.014, 6, 22), M(0, h, 0, Math.PI / 2), 0x5a3d2e); P(m.dark, new THREE.CircleGeometry(0.3, 18), M(0, 0.55, 0, -Math.PI / 2)); for (let i = 0; i < 6; i++) P(m.woodIn, cyl(0.05, 0.04, 0.75, 7), M(Math.cos(i) * 0.12, 0.45, Math.sin(i) * 0.12, Math.sin(i * 2.1) * 0.3, i, Math.cos(i * 1.7) * 0.3), 0x4a3426); post(0, 0, 0.36, 1.1); world.fires.push(V3(x, y + 0.95, z));
-  for (const a of logs) { const X = x + Math.cos(a) * 1.9, Z = z + Math.sin(a) * 1.9, q = spot(world, X, Z, -a); const g = new THREE.CylinderGeometry(0.2, 0.22, 1.5, 12); g.rotateX(Math.PI / 2); q.P(m.wood, g, M(0, 0.2, 0)); for (const s of [-1, 1]) q.P(m.paleIn, new THREE.CircleGeometry(0.19, 12), M(0, 0.2, s * 0.752, 0, s > 0 ? 0 : Math.PI), 0xe3c69a); q.wall(0, 0, 0.2, 0.75, 0.42); }
+  for (const a of logs) { const X = x + Math.cos(a) * 1.9, Z = z + Math.sin(a) * 1.9, q = spot(world, X, Z, -a); const g = new THREE.CylinderGeometry(0.2, 0.22, 1.5, 12); g.rotateX(Math.PI / 2); q.P(m.wood, g, M(0, 0.2, 0)); for (const s of [-1, 1]) q.P(m.paleIn, new THREE.CircleGeometry(0.19, 12), M(0, 0.2, s * 0.752, 0, s > 0 ? 0 : Math.PI), 0xe3c69a); q.wall(0, 0, 0.2, 0.75, 0.42); for (const s of [-1, 1]) q.seat(0, 0.41, s * 0.36, -Math.PI / 2); }
 }
 /** 장작더미 */
 export function woodpile(world, { x, z, rot = 0, w = 1.3, h = 0.7 }) {
@@ -184,7 +185,7 @@ export function lampPost(world, { x, z, rot = 0 }) {
 }
 /** 물가로 뻗은 나무 잔교. 시작점에서 local +z 로 length 만큼. y: 상판 높이 */
 export function jetty(world, { x, z, rot = 0, length = 9, width = 1.8, y }) {
-  const { m, r } = world, { P } = spot(world, x, z, rot, y), n = Math.floor(length / 0.24), hw = width / 2;
+  const { m, r } = world, { P, seat } = spot(world, x, z, rot, y), n = Math.floor(length / 0.24), hw = width / 2; for (const e of [-0.42, 0.42]) seat(e, 0.03, length - 0.18);
   for (let i = 0; i < n; i++) P(m.wood, box(width + r.range(-0.06, 0.06), 0.07, 0.215), M(r.range(-0.02, 0.02), -0.07, (i + 0.5) * 0.24, 0, r.range(-0.012, 0.012)), r.pick([0xb99a78, 0xa3866a, 0x8f745b]));
   for (const s of [-1, 1]) { P(m.woodIn, box(0.12, 0.16, length), M(s * (hw - 0.2), -0.23, length / 2), 0x7d654f); for (let d = 0.3; d < length; d += 2.1) { P(m.wood, cyl(0.1, 0.09, 2.5, 9), M(s * (hw + 0.02), -1.95, d), 0x8f745b); P(m.snow, new THREE.SphereGeometry(0.115, 10, 5, 0, 7, 0, 1.4), M(s * (hw + 0.02), 0.53, d)); } }
   P(m.snow, gridGeo(14, Math.ceil(length * 4), (u, v) => { const a = (u * 2 - 1) * hw * 0.94, d = v * length * 0.985 + 0.03, e = Math.min(1, (1 - Math.abs(u * 2 - 1)) * 5); return [a, lerp(-0.04, 0.05, noise(a * 1.7 + 4, d * 1.1) * 0.7 + noise(a * 5, d * 4) * 0.4) * e, d]; }));

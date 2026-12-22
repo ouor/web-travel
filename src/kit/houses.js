@@ -115,6 +115,7 @@ export function buildHouse(world, h) {
   const B = new Batch(), Gm = G.matrixWorld.clone(), y0 = G.position.y, toW = (x, y, z) => V3(x, y, z).applyMatrix4(Gm);
   const col = (x, z, hx, hz, top, bottom = 0) => { const p = toW(x, 0, z); addBox(p.x, p.z, hx, hz, h.rot, y0 + top, y0 + bottom); };
   const lamp = (x, y, z, i = 1, c = 0xffc288) => { const p = toW(x, y, z); lights.push({ p, i, c, r: 0.5 }); };
+  const seat = (x, y, z) => { const p = toW(x, y, z); world.addSeat({ x: p.x, z: p.z, y: p.y, yaw: h.rot }); };
   let bw, bd, zc = -h.yd + 4.2;
 
   if (h.type === 'giwa') {
@@ -141,11 +142,11 @@ export function buildHouse(world, h) {
     latticeDoor(B, m, bw + 0.07, fy + 0.95, zc + bd / 2, 0.8, 0.85, Math.PI / 2);
     // 툇마루, 댓돌, 고무신
     for (let i = 0; i < bw * 8; i++) add(m.paleIn, box(0.235, 0.055, 0.86), M(-bw + 0.13 + i * 0.25, fy + 0.2, bd + 0.55), r.pick([0xd3aa7a, 0xc69c6c, 0xb98f61])); add(m.woodIn, box(bw * 2, 0.14, 0.09), M(0, fy + 0.08, bd + 0.95));
-    for (let i = 0; i <= h.bays; i++) add(m.woodIn, box(0.12, 0.42, 0.12), M(clamp(-bw + i * bay, -bw + 0.1, bw - 0.1), 0.36, bd + 0.9)); col(0, zc + bd + 0.5, bw, 0.5, fy + 0.25);
+    for (let i = 0; i <= h.bays; i++) add(m.woodIn, box(0.12, 0.42, 0.12), M(clamp(-bw + i * bay, -bw + 0.1, bw - 0.1), 0.36, bd + 0.9)); col(0, zc + bd + 0.5, bw, 0.5, fy + 0.25); for (let i = 1; i < h.bays; i++) for (const s of [-1, 1]) seat(-bw + i * bay + s * 0.34, fy + 0.255, zc + bd + 0.74);
     for (const i of [open, 0]) { const x = -bw + bay * (i + 0.5); add(m.stoneIn, box(0.95, 0.2, 0.38), M(x, 0.36, bd + 1.22)); for (let k = 0; k < 4; k++) if (i === open || k < 2) { add(m.paintIn, new THREE.SphereGeometry(1, 10, 6, 0, 7, 0, 1.75), M(x - 0.27 + k * 0.1 + (k > 1 ? 0.14 : 0), 0.59, bd + 1.2, 0, 0, 0, [0.045, 0.055, 0.125]), k > 1 ? 0xf0eee8 : 0x2b2c30); add(m.dark, new THREE.SphereGeometry(1, 8, 5), M(x - 0.27 + k * 0.1 + (k > 1 ? 0.14 : 0), 0.622, bd + 1.17, 0, 0, 0, [0.028, 0.022, 0.06])); } }
     const roof = hanokRoof(B, m, { W, D, H, t0: 0.46, Wg: bw - 0.05, seed: h.seed, eave }, M(0, eY, zc));
     icicles(m, inst, Gm.clone().multiply(M(0, 0, zc)), W, D, (x) => eY + 0.45 * Math.abs(x / W) ** 3.5, r);
-    lamp(-bw + bay * 0.5, 1.6, zc + bd + 0.5, 0.8); lamp(bw - bay * 0.5, 1.6, zc + bd + 0.5, 0.8);
+    lamp(-bw + bay * 0.5, 2.45, zc + bd + 0.45, 0.8); lamp(bw - bay * 0.5, 2.45, zc + bd + 0.45, 0.8);
     // 굴뚝
     const cx = bw + 0.9, cz = zc - bd * 0.6; B.add(m.stoneIn, box(0.62, 2.7, 0.62), M(cx, 0, cz), 0xc7a58c); for (let i = 0; i < 9; i++) B.add(m.tile, box(0.7, 0.05, 0.7), M(cx, 0.25 + i * 0.29, cz)); B.add(m.stone, box(0.84, 0.12, 0.84), M(cx, 2.7, cz)); B.add(m.dark, box(0.36, 0.2, 0.36), M(cx, 2.8, cz)); snowSlab(B, m, M(cx, 2.82, cz), 0.8, 0.8, 0.1); col(cx, cz, 0.36, 0.36, 3); smokes.push(toW(cx, 3.05, cz));
     void roof;
@@ -155,7 +156,7 @@ export function buildHouse(world, h) {
     add(m.mud, box(bw * 2, wh, 0.2), M(0, fy, -bd)); for (const s of [1, -1]) add(m.mud, box(0.2, wh + 0.35, bd * 2 + 0.22), M(s * bw, fy, 0));
     const bay = (bw * 2) / 3; for (let i = 0; i <= 3; i++) add(m.woodIn, cyl(0.105, 0.09, wh, 9), M(-bw + i * bay, fy, bd + 0.02), 0xa58362); add(m.woodIn, box(bw * 2 + 0.3, 0.17, 0.17), M(0, fy + wh - 0.17, bd), 0xa58362); add(m.woodIn, box(bw * 2, 0.12, 0.16), M(0, fy, bd));
     for (let i = 0; i < 3; i++) { const x = -bw + bay * (i + 0.5); add(m.mud, box(bay, wh, 0.12), M(x, fy, bd - 0.08)); if (i === 2) { for (let k = 0; k < 6; k++) add(m.woodIn, box(0.2, 1.75, 0.05), M(x - 0.52 + k * 0.21, fy + 0.1, bd + 0.03), r.pick([0x9a7a5c, 0x83654a])); for (const q of [0.4, 1.4]) add(m.woodIn, box(1.25, 0.09, 0.06), M(x, fy + q, bd + 0.07), 0x6d523b); }
-      else { for (const s of i ? [-1, 1] : [0]) latticeDoor(B, m, x + s * 0.34, fy + 0.18, zc + bd + 0.02, 0.68, 1.55); add(m.paleIn, box(bay - 0.3, 0.07, 0.6), M(x, fy + 0.22, bd + 0.4), 0xb98f61); add(m.woodIn, box(0.1, 0.25, 0.1), M(x - 0.8, fy, bd + 0.6)); add(m.woodIn, box(0.1, 0.25, 0.1), M(x + 0.8, fy, bd + 0.6)); } }
+      else { for (const s of i ? [-1, 1] : [0]) latticeDoor(B, m, x + s * 0.34, fy + 0.18, zc + bd + 0.02, 0.68, 1.55); add(m.paleIn, box(bay - 0.3, 0.07, 0.6), M(x, fy + 0.22, bd + 0.4), 0xb98f61); add(m.woodIn, box(0.1, 0.25, 0.1), M(x - 0.8, fy, bd + 0.6)); add(m.woodIn, box(0.1, 0.25, 0.1), M(x + 0.8, fy, bd + 0.6)); for (const s of [-1, 1]) seat(x + s * 0.36, fy + 0.29, zc + bd + 0.48); } }
     latticeDoor(B, m, bw + 0.11, fy + 0.8, zc, 0.6, 0.6, Math.PI / 2);
     for (let i = 0; i < 9; i++) { const g = tube([V3(0, 0, 0), V3(0.02, -0.25, 0.01), V3(-0.01, -0.55, 0)], 0.03, 5); add(m.straw, g, M(-bw + 0.5 + i * 0.13, fy + wh - 0.25, bd + 0.16)); } // 시래기
     for (let i = 0; i < 5; i++) add(m.paintIn, sph(0.045, 7, 5), M(-bw + 1.95 + (i % 2) * 0.05, fy + wh - 0.4 - i * 0.12, bd + 0.16), 0xa8231a);
@@ -167,7 +168,7 @@ export function buildHouse(world, h) {
     for (let i = 0; i < 520; i++) { const a = r() * 6.2832, p = P(a, 0.985); inst.straw.add(Gm.clone().multiply(M(p[0], p[1] - 0.33 + r() * 0.12, p[2] + zc, r.range(-0.3, 0.3), r() * 6, Math.PI + r.range(-0.3, 0.3), [1, r.range(0.12, 0.28), 1])), r.pick([0xc9ab74, 0xa88b58, 0xe0c690])); }
     add(m.snow, gridGeo(110, 18, (u, v) => { const a = u * 6.2832, q = 0.985 - v * 0.985, n = noise(Math.cos(a) * 5 * q + h.seed, Math.sin(a) * 5 * q), e = ss(0, 0.13 + 0.12 * n, v); return P(a, q, lerp(-0.05, 0.25 + 0.06 * n, Math.sqrt(e))); }), M());
     for (let i = -4; i <= 4; i++) { const x = i * W * 0.21; for (const s of [1, -1]) { const zz = D * (1 - Math.abs(x / W) ** 3.2) ** 0.31; add(m.straw, tube([V3(x, eY + 0.5, s * (zz - 0.1)), V3(x, eY + 0.28, s * (zz + 0.03)), V3(x, eY - 0.1, s * (zz + 0.02))], 0.018, 5), M(), 0x8f7446); add(m.stoneIn, sph(0.07, 7, 5), M(x, eY - 0.15, s * (zz + 0.02))); } }
-    icicles(m, inst, Gm.clone().multiply(M(0, 0, zc)), W * 0.75, D + 0.02, () => eY - 0.02, r, 3); lamp(-bw + bay * 0.5, 1.5, zc + bd + 0.5, 0.9); lamp(0, 1.5, zc + bd + 0.5, 0.8);
+    icicles(m, inst, Gm.clone().multiply(M(0, 0, zc)), W * 0.75, D + 0.02, () => eY - 0.02, r, 3); lamp(-bw + bay * 0.5, 2.1, zc + bd + 0.35, 0.8); lamp(0, 2.1, zc + bd + 0.35, 0.7);
     const cx = -bw - 0.6, cz = zc - 0.8; B.add(m.mud, cyl(0.3, 0.24, 2.2, 12), M(cx, 0, cz)); for (let i = 0; i < 16; i++) inst.rock.add(Gm.clone().multiply(M(cx + Math.cos(i * 2.4) * 0.27, 0.15 + i * 0.12, cz + Math.sin(i * 2.4) * 0.27, 0, i, 0, 0.11)), 0xa9a49a); B.add(m.onggi, cyl(0.19, 0.17, 0.5, 12), M(cx, 2.15, cz)); col(cx, cz, 0.3, 0.3, 2.6); smokes.push(toW(cx, 2.8, cz));
   } else modern();
 
@@ -195,7 +196,7 @@ export function buildHouse(world, h) {
     if (hall) {
       const t = new THREE.MeshStandardMaterial({ map: T.sign(h.sign ?? ['마을회관'], { w: 1024, h: 256, size: 118, bg: '#f4f0e4', fg: '#2c4636', border: '#3f7a62' }), roughness: 0.7 }); B.add(t, box(3.4, 0.85, 0.08), M(0.25, fy + 2.26, zc + bd + 1.2)); const uv = B.map.get(t)[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.4, uv.getY(i) / 0.85);
       const fx = -bw + 0.1, fz = zc + bd + 2.6; B.add(m.metal, cyl(0.045, 0.035, 6.5, 8), M(fx, 0, fz), 0xffffff); B.add(m.metal, sph(0.09), M(fx, 6.55, fz), 0xd8b04a); B.add(m.cloth, gridGeo(14, 6, (u, v) => [fx + 0.05 + u * 1.15, 6.3 - v * 0.75 - u * u * 0.28, fz + Math.sin(u * 7) * 0.09 * u], { orient: () => [fx, 0, 0] }), null, 0x2f8f5b); col(fx, fz, 0.08, 0.08, 6);
-      for (let i = 0; i < 3; i++) { B.add(m.pale, box(1.5, 0.06, 0.105), M(2.9, 0.79, zc + bd + 1.035 + i * 0.115)); } B.add(m.stone, box(0.12, 0.44, 0.3), M(2.3, 0.35, zc + bd + 1.15)); B.add(m.stone, box(0.12, 0.44, 0.3), M(3.5, 0.35, zc + bd + 1.15)); snowSlab(B, m, M(2.9, 0.85, zc + bd + 1.15), 1.46, 0.32, 0.1); col(2.9, zc + bd + 1.15, 0.75, 0.18, 0.92);
+      for (let i = 0; i < 3; i++) { B.add(m.pale, box(1.5, 0.06, 0.105), M(2.9, 0.79, zc + bd + 1.035 + i * 0.115)); } B.add(m.stone, box(0.12, 0.44, 0.3), M(2.3, 0.35, zc + bd + 1.15)); B.add(m.stone, box(0.12, 0.44, 0.3), M(3.5, 0.35, zc + bd + 1.15)); snowSlab(B, m, M(2.9, 0.85, zc + bd + 1.15), 1.46, 0.32, 0.1); col(2.9, zc + bd + 1.15, 0.75, 0.18, 0.92); for (const s of [-1, 1]) seat(2.9 + s * 0.36, 0.91, zc + bd + 1.15);
     }
   }
 
@@ -204,7 +205,7 @@ export function buildHouse(world, h) {
   if (h.type !== 'hall') {
     const jx = yw - 2, jz = yd - 1.9 - (h.rot ? 0 : 0.2); B.add(m.stone, box(2.7, 0.2, 1.7), M(jx, 0, jz)); snowSlab(B, m, M(jx, 0.2, jz), 2.65, 1.65, 0.05); for (let j = 0; j < 2; j++) for (let i = 0; i < 4 - j; i++) if (r() < 0.93) jangdok(B, m, jx - 0.95 + i * 0.64 + j * 0.2, 0.2, jz + (j - 0.5) * -0.75, j ? r.range(0.75, 0.95) : r.range(0.5, 0.72), r); col(jx, jz, 1.35, 0.85, 1.1);
     firewood(B, m, -yw + 1.0, 0, zc + 0.6, 2.2, 1.15, Math.PI / 2, r); col(-yw + 1.0, zc + 0.6, 0.38, 1.15, 1.3);
-    if (h.type !== 'modern') { const px = -yw * 0.42, pz = yd - 2.4; for (let i = 0; i < 9; i++) B.add(m.pale, box(0.2, 0.05, 1.4), M(px - 0.88 + i * 0.22, 0.42, pz)); for (const a of [-1, 1]) for (const b of [-1, 1]) B.add(m.wood, box(0.1, 0.42, 0.1), M(px + a * 0.85, 0, pz + b * 0.55)); B.add(m.wood, box(1.95, 0.1, 0.07), M(px, 0.32, pz + 0.6)); snowSlab(B, m, M(px, 0.47, pz), 1.96, 1.38, 0.12); col(px, pz, 1, 0.7, 0.56); }
+    if (h.type !== 'modern') { const px = -yw * 0.42, pz = yd - 2.4; for (let i = 0; i < 9; i++) B.add(m.pale, box(0.2, 0.05, 1.4), M(px - 0.88 + i * 0.22, 0.42, pz)); for (const a of [-1, 1]) for (const b of [-1, 1]) B.add(m.wood, box(0.1, 0.42, 0.1), M(px + a * 0.85, 0, pz + b * 0.55)); B.add(m.wood, box(1.95, 0.1, 0.07), M(px, 0.32, pz + 0.6)); snowSlab(B, m, M(px, 0.47, pz), 1.96, 1.38, 0.12); col(px, pz, 1, 0.7, 0.56); for (const s of [-1, 1]) seat(px + s * 0.42, 0.56, pz + 0.44); }
     const bx = 1.2, bz = zc + bd + 1.9; for (let i = 0; i < 14; i++) B.add(m.straw, tube([V3(bx, 0.95, bz + 0.4), V3(bx + r.range(-0.16, 0.16), 0.02, bz + 0.3 + r.range(-0.1, 0.1))], 0.012, 4)); 
   } else for (const [x, z] of [[4.5, 4.5]]) { void x; void z; }
 
