@@ -1,7 +1,7 @@
 import { box, cyl, loft, M, rbox, rounded, sph, tube, V3 } from './geo.js';
 import { BLOCKS, ground, PLAZA } from './layout.js';
 import { SHOW } from './screens.js';
-import { prop } from './street.js';
+import { prop, seats } from './street.js';
 
 const E = Math.PI / 2;
 /** 삼성역 앞 광장: 모서리를 감싸는 파도 전광판, 전시장, 높은 탑, 공사장 */
@@ -29,7 +29,7 @@ export function buildPlaza(town) {
   { const x = 206, z = -37, g = ground(x, z); site.add(cyl(3.4, 3.4, 0.4, 40), M(x, g, z), 0x3c3f44, 0.5); site.add(cyl(3.42, 3.42, 0.05, 40), M(x, g + 0.28, z), 0x9fdcff, 0.4, 2.6); world.addCyl(x, z, 3.4, g + 0.4); const pts = (k) => Array.from({ length: 81 }, (_, i) => { const a = (i / 80) * 6.2832, q = a * 2 + k; return V3(x + Math.cos(a) * (2.1 + 0.55 * Math.cos(q)), g + 2.7 + Math.sin(a) * (1.7 + 0.3 * Math.cos(q)), z + 0.55 * Math.sin(q)); }); for (const [k, c] of [[0, 0xe8eef4], [2.1, 0xc9d6e2], [4.2, 0xf5f8fa]]) site.add(tube(pts(k), 0.17, 10), null, c, 0.08); world.addCyl(x, z, 1.4, g + 5); site.glow(x, z, '#bfe6ff', 0.6, 5); world.lights.push({ p: V3(x, g + 1.2, z + 3.8), c: 0xbfe6ff, i: 1.2, r: 0.2 }); }
   for (const [x, z] of [[187, -31], [195, -42], [218, -43.4], [221, -31], [229, -33]]) { const g = ground(x, z); site.add(rbox(3.2, 0.5, 3.2, 0.12), M(x, g, z), 0xd5d8da, 0.5); site.add(box(3.24, 0.03, 3.24), M(x, g + 0.06, z), 0xffe2b8, 0.5, 1.4); site.add(box(2.5, 0.04, 2.5), M(x, g + 0.49, z), 0x2f2a20, 1); world.addBox(x, z, 1.6, 1.6, 0, g + 0.5); site.glow(x, z, '#ffd9a0', 0.4, 3); (town.extraTrees ??= []).push([x, z, 0.8, g + 0.45]); }
   for (let i = 0; i < 9; i++) { const x = 184 + i * 5.6, z = -28.6, g = ground(x, z); site.add(cyl(0.07, 0.07, 3.6, 8), M(x, g, z), 0x2f3338, 0.4); site.add(rbox(0.24, 0.9, 0.24, 0.05), M(x, g + 2.8, z), 0xeaf4ff, 0.4, 1.2); world.addCyl(x, z, 0.1, g + 4); site.glow(x, z, '#dcecff', 0.4, 4); if (i % 2 === 0) world.lights.push({ p: V3(x, g + 3, z + 0.4), c: 0xdcecff, i: 1.1, r: 0.4 }); }
-  for (const x of [192, 212, 226]) { const g = ground(x, -30.4); prop(site, 'bench', x, -30.4, 0); world.addBox(x, -30.4, 0.85, 0.24, 0, g + 0.46); }
+  for (const x of [192, 212, 226]) { const g = ground(x, -30.4); prop(site, 'bench', x, -30.4, 0); world.addBox(x, -30.4, 0.85, 0.24, 0, g + 0.46); seats(world, x, -30.4, 0, g + 0.47, [-0.4, 0.4]); }
   construction(town);
 }
 /** 영동대로 건너편 공사장: 그림 가림막, 골조, 타워크레인 */

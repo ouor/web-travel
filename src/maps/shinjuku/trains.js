@@ -69,11 +69,14 @@ export function buildTrains(k) {
     for (let c = 0; c < CAR.n; c++) {
       const o = carX(c), D = CAR.doors.map((d) => o + d), e = [o - H, ...D.flatMap((d) => [d - DW, d + DW]), o + H];
       for (let q = 0; q < e.length; q += 2) { box(e[q], e[q + 1], -W, -W + 0.1, -1, 2.45); if (e[q + 1] - e[q] > 1.5) for (const w of [-1, 1]) box(e[q] + 0.08, e[q + 1] - 0.08, w * (W - 0.09), w * (W - 0.5), -0.2, 0.52); }
-      for (const d of D) box(d - DW, d + DW, -W, -W + 0.1, -1, 2.45, shut); for (const a of [o - H, o]) { box(a, a + H, W - 0.1, W, -1, 2.45); box(a, a + H, -W, W, 2.36, 3.0, here, true); } for (const x of [o - H, o + H]) box(x - 0.09, x + 0.09, -W, W, -1, 2.45);
+      for (const d of D) box(d - DW, d + DW, -W, -W + 0.1, -1, 2.45, shut); for (const a of [o - H, o]) { box(a, a + H, W - 0.1, W, -1, 2.45); box(a, a + H, -W, W, 2.36, 3.0, here, true); } box(o - H - 0.45, o - H + 0.09, -W, W, -1, 3.0); box(o + H - 0.09, o + H + 0.45, -W, W, -1, 3.0); // 칸 사이 틈으로 빠져나가지 못하게 이어 막는다
     }
     for (const d of DOORS) C.gate(d - 0.95, d + 0.95, Math.min(s * 4.62, s * 4.84), Math.max(s * 4.62, s * 4.84), F - 0.4, Y.platTop, () => !(T.stop && T.open > 0.6));
+    C.veil(-50, 50, Math.min(s * 4.62, s * 5.2), Math.max(s * 4.62, s * 5.2), F + 2.45, Y.platTop); // 날아서 열차 지붕 위로 넘어가지 못하게
     const zone = R(-END, END, T.z - W, T.z + W), gap = R(-49, 49, Math.min(s * 4.9, T.z - s * W), Math.max(s * 4.9, T.z - s * W)); world.floors.push((x, z) => (T.stop && (inR(zone, x, z) || inR(gap, x, z, 0.1)) ? F : -1e9));
   }
+  // 긴 의자는 문과 문 사이에 일곱 자리씩. 서 있는 열차에서만 앉을 수 있다
+  for (const T of trains) for (let c = 0; c < CAR.n; c++) for (const d of CAR.doors.slice(0, -1)) for (const w of [-1, 1]) for (let j = 0; j < 7; j++) world.addSeat({ x: carX(c) + d + 1.06 + j * 0.46, z: T.z + w * (W - 0.36), y: F + 0.44, yaw: w > 0 ? Math.PI : 0, get off() { return !T.stop; } });
   k.trains = trains;
 
   const IN = 15.5, ACC = 1.25, RIDE = 26, melody = (sound, n) => { (n ? [784, 988, 1175, 988, 1319, 1175, 1568] : [659, 831, 988, 1245, 1109, 988, 1319]).forEach((f, i) => { for (const [m, g] of [[1, 0.05], [2, 0.016], [3.01, 0.006]]) sound.tone(f * m, 1.1, g, { at: i * 0.3 }); }); };

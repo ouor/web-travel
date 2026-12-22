@@ -93,6 +93,8 @@ export function buildPeople(k) {
   still(-43.7, 0.34, PY, 0, { sit: 1 }); still(-36.5, -0.34, PY, Math.PI, { sit: 1 }); still(33.5, 0.34, PY, 0, { sit: 1 }); still(39.5, -0.34, PY, Math.PI, { sit: 1, kind: 0, nap: 1, ...keep }); still(-3.2, -3.0, PY, Math.PI, { kind: 7, ...keep }); still(28.4, 2.2, PY, 0.3);
   // 전동차 좌석에 앉은 승객. 차와 함께 움직인다
   k.trains.forEach((T, t) => { for (let i = 0; i < 17; i++) { const w = r() < 0.5 ? 1 : -1, dx = (Math.floor(r() * CAR.n) - 2) * CAR.pitch + CAR.doors[Math.floor(r() * 3)] + 1.06 + Math.floor(r() * 7) * 0.46; if (all.some((q) => q.role === 'seat' && q.t === t && q.w === w && Math.abs(q.dx - dx) < 0.4)) continue; add({ role: 'seat', mode: 'seat', t, w, dx, dz: w * (CAR.w - 0.36), sit: 1, tel: r() < 0.55 ? 1 : 0, yaw: w > 0 ? Math.PI : 0 }); } });
+  // 누가 앉아 있는 자리는 사람을 켠 동안 비켜 준다
+  for (const p of all) if (p.sit) { const T = k.trains[p.t], x = T ? p.dx : p.x, z = T ? T.z + p.dz : p.z, q = world.seats.find((o) => Math.hypot(o.x - x, o.z - z) < 0.3 && Math.abs(o.y - (T ? PY : p.y)) < 1); if (!q) continue; Object.defineProperty(q, 'off', { configurable: true, get: () => (T ? !T.stop : false) || (world.folk.visible && p.fade > 0.02) }); }
 
   // ── 그리기 묶음
   const groups = KIND.map((q, i) => {
