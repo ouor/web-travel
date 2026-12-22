@@ -3,10 +3,11 @@
 const metas = import.meta.glob(['./*/meta.js', '!./_*/**'], { eager: true, import: 'default' });
 const bodies = import.meta.glob(['./*/index.js', '!./_*/**'], { import: 'default' });
 const thumbs = import.meta.glob(['./*/thumb.webp', '!./_*/**'], { eager: true, query: '?url', import: 'default' });
+const previews = import.meta.glob(['./*/preview.webm', '!./_*/**'], { eager: true, query: '?url', import: 'default' });
 const REQUIRED = ['height', 'bound', 'spawn', 'build'];
 
 export const MAPS = Object.entries(metas).map(([path, meta]) => ({
-  ...meta, thumb: thumbs[path.replace('meta.js', 'thumb.webp')],
+  ...meta, thumb: thumbs[path.replace('meta.js', 'thumb.webp')], preview: previews[path.replace('meta.js', 'preview.webm')],
   async load() {
     const body = bodies[path.replace('meta.js', 'index.js')]; if (!body) throw new Error(`맵 '${meta.id}' 에 index.js 가 없습니다.`);
     const def = { ...(await body()), ...meta }, missing = REQUIRED.filter((k) => !def[k]); if (missing.length) throw new Error(`맵 '${meta.id}' 에 ${missing.join(', ')} 이(가) 빠졌습니다.`);

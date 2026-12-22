@@ -45,7 +45,7 @@ export class World {
     /** 등불 {p, i 세기, c 색, r 번짐} / 연기 위치 / 모닥불 위치 / 물소리 거리 함수 / 미리 찍힌 발자국 */
     this.lights = []; this.smokes = []; this.fires = []; this.waters = []; this.footprints = [];
     this.floors = []; // (x,z) => 높이: 다리·얼음처럼 지형 위에 덧댄 바닥
-    this.updaters = []; this.noises = []; this.owned = []; this.cells = new Map(); this.camCells = new Map(); this.folkCells = new Map();
+    this.seats = []; this.updaters = []; this.noises = []; this.owned = []; this.cells = new Map(); this.camCells = new Map(); this.folkCells = new Map();
     const icicle = new THREE.ConeGeometry(1, 1, 7, 1, true); icicle.rotateX(Math.PI); icicle.translate(0, -0.5, 0);
     const straw = new THREE.ConeGeometry(0.02, 1, 4, 1, true); straw.translate(0, 0.5, 0);
     this.inst = { rock: new Inst(rockGeo(3, 1, 0.3), materials.stone, false, 16), icicle: new Inst(icicle, materials.ice, false, 20), straw: new Inst(straw, materials.straw, false, 20) };
@@ -62,6 +62,11 @@ export class World {
   addFolk = (x, z, r, top) => this.register(cylinderShape(x, z, r, top), x, z, r + 0.4, this.folkCells);
   /** 지붕·천장처럼 카메라만 막는 상자. y0~y1 은 아래·위 높이(둘째 인자는 쓰지 않는다) */
   camBox = (x, _y, z, hx, hz, rot, y0, y1) => this.register(boxShape(x, z, hx, hz, rot, y1, y0), x, z, Math.hypot(hx, hz) + 0.4, this.camCells);
+  /**
+   * 앉을 자리. { x, z 엉덩이가 놓일 곳, y 앉는 면의 높이, yaw 앉아서 바라보는 방향(캐릭터 yaw 와 같다) }.
+   * 돌려받은 객체의 값을 매 프레임 바꾸면(움직이는 열차, 돌아가는 의자) 앉아 있는 캐릭터도 따라간다. off: true 면 잠시 못 앉는다
+   */
+  addSeat(seat) { this.seats.push(seat); return seat; }
   /** 끊이지 않는 배경음. type: lowpass|bandpass|highpass, f 주파수, q 폭, gain(pos, time) => 0~0.2 */
   noise(o) { this.noises.push(o); }
   /** 매 프레임 호출. fn({ dt, time, player, live, trail, sound, parts, camera, T(현재 시간대 값), people(사람을 켰는지) }) */

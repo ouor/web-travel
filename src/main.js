@@ -5,7 +5,7 @@ import { Game } from './engine/game.js';
 import { MAPS } from './maps/index.js';
 import { CHARACTERS, fromFile, loadCharacterList } from './characters.js';
 import { ICONS, timeIcon } from './ui/icons.js';
-import { Dock } from './ui/dock.js';
+import { Dock, clip } from './ui/dock.js';
 
 const $ = (s) => document.querySelector(s), touch = matchMedia('(pointer: coarse)').matches, query = new URLSearchParams(location.search), body = document.body;
 const memory = { get: (k) => { try { return localStorage.getItem(`travel:${k}`); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(`travel:${k}`, v); } catch { /* 저장이 막힌 브라우저 */ } } };
@@ -16,19 +16,21 @@ const progress = (k) => { $('#bar').style.opacity = k < 1 ? 1 : 0; $('#bar i').s
 let game, map = null, who = null, wanted = null, opening = false, entered = false, openedAt = 0;
 
 // ── 맵: 사진으로 덮고, 다 열리면 풍경으로 바꾼다
-function cover(m) { $('#cover').style.backgroundImage = m.thumb ? `url("${m.thumb}")` : ''; $('h1').textContent = document.title = m.name; body.classList.add('opening'); }
+function cover(m) { $('#cover').style.backgroundImage = m.thumb ? `url("${m.thumb}")` : ''; $('#cover').replaceChildren(...[clip(m.preview)].filter(Boolean)); $('h1').textContent = document.title = m.name; body.classList.add('opening'); }
 async function pickMap(m) {
   if (opening) return; const before = map; opening = true; $('#start').disabled = true; closeDock(false); cover(m); progress(0);
   const open = async (x) => { await game.loadMap(x, progress); map = x; };
   try { await open(m); memory.set('map', m.id); if (before) { const u = new URL(location.href); u.searchParams.set('map', m.id); history.replaceState(null, '', u); } }
   catch (e) { console.error(e); map = null; fail('이 맵을 열지 못했어요.'); if (before) { cover(before); await open(before).catch((x) => console.error(x)); } }
-  opening = false; progress(1); body.classList.remove('opening'); $('#start').disabled = !map;
+  opening = false; progress(1); body.classList.remove('opening'); setTimeout(() => { if (!opening) $('#cover').replaceChildren(); }, 1000); $('#start').disabled = !map;
   if (map && entered) game.enter();
 }
+/** 자동으로 맞춘 키에 곱하는, 캐릭터마다 따로 기억하는 배율 */
+const sizeOf = (c) => +memory.get(`size:${c.id}`) || 1;
 // ── 캐릭터: 걷는 동안 받고, 다 받으면 바꾼다
 async function pickCharacter(c) {
   wanted = c; dock.render();
-  try { const done = await game.loadCharacter(c, (k) => { if (wanted === c && !opening) progress(k); }); if (done) { who = c; memory.set('character', c.id); if (entered) game.player.doWave(); } }
+  try { const done = await game.loadCharacter(c, (k) => { if (wanted === c && !opening) progress(k); }); if (done) { who = c; game.player.setSize(sizeOf(c)); memory.set('character', c.id); if (entered) game.player.doWave(); } }
   catch (e) { console.error(e); if (wanted === c) fail(`${c.name}: 불러오지 못했어요.`); if (c.id.startsWith('drop:')) CHARACTERS.splice(CHARACTERS.indexOf(c), 1); }
   if (wanted === c) { wanted = null; if (!opening) progress(1); } dock.render();
 }
@@ -37,22 +39,24 @@ function addFile(f) { if (/\.vrm$/i.test(f.name)) pickCharacter(fromFile(f)); el
 // ── 메뉴
 const dock = new Dock($('#dock'), {
   maps: MAPS, characters: CHARACTERS, pickMap, pickCharacter, addFile, close: () => closeDock(),
-  state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity, people: game.people, hasPeople: game.hasPeople }),
+  state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity, size: game.player.size, first: game.view.first, people: game.people, hasPeople: game.hasPeople }),
   pickTime: (t) => game.setTime(t), act: (a) => { closeDock(); actions[a](); },
   sound: (on, v) => { game.sound.set(on, v); memory.set('sound', JSON.stringify({ on, volume: v })); }, look: (v) => { game.input.sensitivity = v; memory.set('look', v); },
+  size: (v) => { game.player.setSize(v); if (who) memory.set(`size:${who.id}`, v); }, view: toggleView,
   people: (on) => { game.setPeople(on); memory.set('people', on ? 1 : 0); },
 });
 function menuButton() { const open = dock.open; $('#menu').innerHTML = open ? ICONS.close : ICONS.menu; $('#menu').setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴'); $('#menu').setAttribute('aria-expanded', String(open)); body.classList.toggle('docked', open); }
 function openDock() { if (dock.open || opening || !game) return; openedAt = performance.now(); if (entered) game.pause(); $('#times').classList.remove('on'); dock.show(); menuButton(); }
 function closeDock(resume = true) { if (!dock.open) return; dock.hide(); menuButton(); document.activeElement?.blur(); if (resume && entered) game.resume(); }
 function start() { if (opening || !map || entered) return; closeDock(false); entered = true; body.classList.add('walking'); $('#start').blur(); game.enter(); }
+function toggleView() { game.view.toggle(); memory.set('first', game.view.first ? 1 : 0); }
 function showTimes() {
   if (game.times.length < 2) return; game.nextTime(); const now = game.timeOfDay;
   $('#times').replaceChildren(...game.times.map((t) => { const i = document.createElement('i'); i.innerHTML = timeIcon(t); i.classList.toggle('now', t === now); return i; })); $('#say').textContent = now.label; flash($('#times'), 1500);
 }
-const actions = { jump: () => game.player.jump(), wave: () => game.player.doWave(), sit() { game.player.sitting = !game.player.sitting; }, time: showTimes, menu: openDock };
+const actions = { jump: () => game.player.jump(), wave: () => game.player.doWave(), sit: () => game.player.toggleSit(), view: toggleView, time: showTimes, menu: openDock };
 
-$('#start').innerHTML = ICONS.play; $('#start').onclick = start; $('#jump').innerHTML = ICONS.jump; $('#jump').onpointerdown = (e) => { e.preventDefault(); if (game.input.live) actions.jump(); }; $('#jump').onclick = (e) => { if (!e.detail && game.input.live) actions.jump(); };
+$('#start').innerHTML = ICONS.play; $('#start').onclick = start; $('#jump').innerHTML = ICONS.jump; $('#jump').onpointerdown = (e) => { e.preventDefault(); if (game.input.live) { actions.jump(); game.input.held = true; } }; $('#jump').onpointerup = $('#jump').onpointercancel = $('#jump').onpointerleave = () => { if (game) game.input.held = false; }; $('#jump').onclick = (e) => { if (!e.detail && game.input.live) actions.jump(); };
 $('#menu').onclick = () => (dock.open ? closeDock() : openDock()); menuButton();
 $('#view').addEventListener('click', () => { if (dock.open) closeDock(); else if (!entered) start(); });
 addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat || performance.now() - openedAt < 300) return; if (dock.open) closeDock(); else openDock(); });
@@ -65,10 +69,11 @@ async function boot() {
   const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first);
   await Promise.allSettled([loadCharacterList().catch((e) => console.error(e)), ...[400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name))]); // 목록을 못 받아도 맵은 연다
   game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#say').textContent = n; } });
-  try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1');
+  try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1'); if (memory.get('first') === '1') game.view.toggle();
   if (import.meta.env.DEV) window.dbg = devTools(game);
   const saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
-  await pickMap(first); if (c) await pickCharacter(c); body.dataset.ready = game.world ? 'yes' : 'no';
+  const person = c && pickCharacter(c); await pickMap(first); await person; // 맵과 캐릭터를 함께 받는다
+  body.dataset.ready = game.world ? 'yes' : 'no';
 }
 /** 개발용: 콘솔이나 자동 점검에서 화면을 원하는 자리로 옮긴다 */
 const devTools = (g) => ({

@@ -40,7 +40,7 @@ export class Game {
   /** 메뉴를 여는 동안. 카메라는 걷던 자리에 두고 입력만 멈춘다 */
   pause() { this.input.setLive(false); }
   resume() { this.input.setLive(true); this.input.lock(); }
-  leave() { this.live = false; this.input.setLive(false); this.input.move.x = this.input.move.y = 0; this.input.run = false; }
+  leave() { this.live = false; this.input.setLive(false); this.input.move.x = this.input.move.y = 0; this.input.run = this.input.lift = false; }
   /** 오가는 사람을 보이거나 숨긴다. 맵을 바꿔도 이어진다 */
   setPeople(on) { this.people = on; if (this.world) this.world.folk.visible = on; }
   get hasPeople() { return !!this.world?.folk.children.length; }
@@ -56,7 +56,7 @@ export class Game {
   }
   frame(dt) {
     const { world, player, sky, camera, trail, sound } = this; this.time += dt; U.uTime.value = this.time; const { time, live } = this;
-    if (live) this.input.update(); player.update(dt, this.input, this.view.yaw); if (live) this.view.update(dt, world, player); else this.view.title(time, world, world.def.spawn);
+    if (live) this.input.update(); player.update(dt, this.input, this.view.yaw, this.view.pitch); if (live) this.view.update(dt, world, player); else { player.setGhost(false); this.view.title(time, world, world.def.spawn); }
     const s = world.def.spawn; sky.update(dt, live ? player.pos.clone().addScaledVector(camera.getWorldDirection(V3()).setY(0).normalize(), 18) : V3(s.x + Math.sin(s.yaw) * 16, 0, s.z + Math.cos(s.yaw) * 16)); const T = sky.cur;
     this.ambience.update(dt, time, T, camera, player); trail.update(player.pos.x, player.pos.z); player.expose(T);
     const ctx = { dt, time, player, live, trail, sound, camera, T, parts: this.ambience.parts, timeOfDay: sky.name, people: this.people }; for (const f of world.updaters) f(ctx);
