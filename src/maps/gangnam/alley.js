@@ -17,7 +17,7 @@ export function buildAlley(town) {
     const X = x + s * 2.25, o = M(X, y, z, 0, -s * E), at = (...a) => o.clone().multiply(M(...a)); site.add(box(3, 0.9, 0.75), at(0, 0.05, 0), 0xb7bcc1, 0.35); site.add(box(3.2, 0.06, 1), at(0, 0.95, 0.05), 0xd9dde0, 0.25);
     for (let i = 0; i < 10; i++) { site.add(box(0.33, 0.05, 1.9), at(-1.49 + i * 0.331, 2.35, 0.1, 0.12), i % 2 ? 0xf4ead8 : c, 0.8, 0.15); site.add(box(0.33, 0.3, 0.03), at(-1.49 + i * 0.331, 2.0, 1.04), i % 2 ? 0xf4ead8 : c, 0.8, 0.15); } for (const a of [-1.55, 1.55]) for (const b of [-0.5, 0.9]) site.add(cyl(0.025, 0.025, 2.3, 6), at(a, 0, b), 0x8b9197, 0.4);
     for (let i = 0; i < 4; i++) { site.add(cyl(0.2, 0.22, 0.12, 14), at(-1.1 + i * 0.72, 1.0, 0.05), [0x2c2f33, 0xc0c5c9, 0x2c2f33, 0xc0c5c9][i], 0.3); site.add(cyl(0.18, 0.18, 0.02, 14), at(-1.1 + i * 0.72, 1.115, 0.05), [0xc83a1b, 0xe0a040, 0xd9772b, 0xe8d5a8][i], 0.6, 0.35); } for (let i = 0; i < 3; i++) site.add(sph(0.09, 8, 6), at(-1 + i, 2.12, 0.3), 0xffe0a8, 0.5, 6);
-    world.addBox(X, z, 0.45, 1.6, 0, y + 1.3); world.smokes.push(V3(X, y + 1.25, z)); site.glow(X - s * 1, z, '#ffbf70', 1, 2.6); world.lights.push({ p: V3(X - s * 0.6, y + 2, z), c: 0xffc27a, i: 1.6, r: 0.4 });
+    world.addBox(X, z, 0.45, 1.6, 0, y + 1.3); world.smokes.push(V3(X, y + 1.25, z)); site.glow(X - s * 1, z, '#ffbf70', 1, 2.6); world.lights.push({ p: V3(X - s * 0.6, y + 2, z), c: 0xffc27a, i: 0.7, r: 0.4 });
     for (let i = 0; i < 3; i++) { const sx = X - s * 1.05, sz = z - 1 + i; site.add(cyl(0.15, 0.13, 0.42, 10), M(sx, y, sz), [0xd1372c, 0x2a62c4, 0xd1372c][i], 0.5); world.addCyl(sx, sz, 0.15, y + 0.44); world.addSeat({ x: sx, z: sz, y: y + 0.42, yaw: s * E }); }
   }
   // 상자, 맥주 통, 실외기, 배달 오토바이

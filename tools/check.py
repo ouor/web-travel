@@ -10,7 +10,7 @@ def check(name, ok, info=''):
     print('PASS' if ok else 'FAIL', name, info); ok or bad.append(name)
 errors = []
 with open_page(960, 540, errors) as page:
-    page.add_init_script("try { localStorage.removeItem('travel:people'); } catch {}") # 사람 설정은 기본값에서 시작한다
+    page.add_init_script("try { localStorage.removeItem('travel:people'); localStorage.removeItem('travel:first'); } catch {}") # 사람 설정은 기본값에서 시작한다
     page.goto(f'http://localhost:{o.port}/' + (f'?map={o.maps[0]}' if o.maps else '')); page.wait_for_selector('body[data-ready=yes]', timeout=60000)
     ids = o.maps or page.evaluate('dbg.MAPS.map(m => m.id)'); mem = lambda: page.evaluate('(() => { const m = dbg.game.stage.renderer.info.memory; return [m.geometries, m.textures]; })()')
     pick = lambda i: page.evaluate('id => { const m = dbg.MAPS.find(m => m.id === id); return dbg.game.world.def.id === id ? null : dbg.pickMap(m); }', i)
