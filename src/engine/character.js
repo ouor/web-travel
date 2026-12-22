@@ -94,7 +94,7 @@ export class Character {
   soar(dt, input, camYaw, camPitch, len) {
     const mv = input.move, top = (input.run ? 30 : 12) * len, p = V3(this.pos.x, 0, this.pos.z); this.speed = damp(this.speed, top, 4, dt); if (this.speed < 0.02) this.speed = 0;
     const lift = input.lift ? (input.run ? 14 : 7) : 0; this.climb = damp(this.climb, lift - (len > 0.1 ? mv.y * Math.sin(camPitch) * this.speed : 0), 5, dt); const flat = this.speed * lerp(1, Math.cos(camPitch), Math.abs(mv.y) * (len > 0.1 ? 1 : 0));
-    const d = flat * dt, n = Math.ceil(d / 0.2) || 1; for (let i = 0; i < n; i++) { p.x += Math.sin(this.yaw) * (d / n); p.z += Math.cos(this.yaw) * (d / n); this.collide(p, this.pos.y); }
+    const d = flat * dt, n = Math.ceil(d / 0.2) || 1; for (let i = 0; i < n; i++) { p.x += Math.sin(this.yaw) * (d / n); p.z += Math.cos(this.yaw) * (d / n); this.collide(p, this.pos.y); const h = this.ground(p.x, p.z, this.pos.y); if (h > this.pos.y) this.pos.y = h; } // 오르막과 계단 밑으로 파고들지 않게 잔걸음마다 올려 준다
     this.real = 0; this.pos.x = p.x; this.pos.z = p.z; const g = this.ground(p.x, p.z, this.pos.y); let y = Math.min(this.pos.y + this.climb * dt, Math.max(this.pos.y, this.world.height(p.x, p.z) + (this.world.def.ceiling ?? 70)));
     if (this.climb > 0) for (const b of [...this.world.near(p.x, p.z), ...this.world.nearCam(p.x, p.z)]) if (b.bottom > this.pos.y + this.height * 0.8 && b.bottom < y + this.height * 1.05 && b.inside(p.x, p.z, 0.05)) { y = Math.max(this.pos.y, b.bottom - this.height * 1.05); this.climb = 0; }
     this.pos.y = y; if (y <= g + 0.02) { this.pos.y = g; if (this.climb < -0.2) { this.flying = false; this.grounded = true; this.vy = 0; this.speed = Math.min(this.speed, 4.4); this.onStep?.(1, p.x, p.z, this.yaw, 1); } }
