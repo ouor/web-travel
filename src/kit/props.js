@@ -46,6 +46,9 @@ export function pavilion(world, { x: x0, z: z0, rot = 0, name = '정자' }) {
   for (const [x, z, ry] of [[-1.8, 0, Math.PI / 2], [1.8, 0, Math.PI / 2], [0, -1.8, 0]]) { for (const h of [0.75, 1.05, 1.22]) P(m.wood, box(3.4, 0.07, 0.08), M(x, h, z, 0, ry), 0xb5523a); for (let i = 0; i < 12; i++) P(m.wood, box(0.05, 0.35, 0.05), M(x, 0.72, z, 0, ry).multiply(M(-1.6 + i * 0.29, 0, 0)), 0x4f7a5c); wall(x, z, ry ? 0.08 : 1.7, ry ? 1.7 : 0.08, 1.35); }
   for (const s of [-1, 1]) { P(m.wood, box(4.2, 0.24, 0.2), M(0, 3.35, s * 1.75), 0x4f7a5c); P(m.wood, box(0.2, 0.24, 4.2), M(s * 1.75, 3.35, 0), 0x4f7a5c); }
   hanokRoof(B, m, { W: 3.1, D: 3.1, H: 2.0, t0: 0.9, Wg: 0.35, lift: 0.55, seed: 44, eave: 1.3 }, o.clone().multiply(M(0, 3.05, 0))); world.camBox(x0, 0, z0, 3.1, 3.1, rot, y + 3, y + 5); lamp(0, 2.7, 0, { i: 1.2 });
+  // 천장에 매단 네모 등
+  P(m.metal, cyl(0.012, 0.012, 2.05, 6), M(0, 2.87, 0), 0x2b2622);
+  P(m.glow, box(0.22, 0.3, 0.22), M(0, 2.55, 0)); for (const h of [2.52, 2.85]) P(m.wood, box(0.28, 0.04, 0.28), M(0, h, 0), 0x4a2f20); for (const a of [-1, 1]) for (const b of [-1, 1]) P(m.wood, box(0.025, 0.34, 0.025), M(a * 0.12, 2.53, b * 0.12), 0x4a2f20);
   board(B, T.sign([name], { size: 118, bg: '#2b211a', fg: '#efe2c4', border: '#8d6a3c' }), 1.3, 0.55, o.clone().multiply(M(0, 2.98, 1.93, 0.12)));
 }
 
