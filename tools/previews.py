@@ -13,6 +13,7 @@ SHOTS = {
     'haison': [(0, -8.5, 0, -0.1, 'dusk', None), (0, -77, 0, -0.08, 'night', None)], 'canada': [(-29.5, 32, -1.57, 0.03, 'morning', None), (-30, 31, 0.75, -0.16, 'night', None)],
     'shinjuku': [(-112, 4, -0.9, -0.05, 'rush', 0), (2, 3.2, -1.57, 0, 'rush', -12)],
     'gyeongbu': [(0.2, 38, 3.14, 0.02, 'day', None), (0, 10, 0, 0.03, 'day', None)],
+    'taecho': [(4, -30, 0, 0.02, 'dusk', None), (8, -72, -0.9, 0, 'dusk', None), (-6.5, -22, -0.4, 0.02, 'night', None)],
 }
 JS = """async ([shot, n, fps]) => {
   const g = dbg.game, c = document.querySelector('#view'), out = []; g.stage.renderer.setAnimationLoop(null); g.setPeople(false); dbg.player.root.visible = false;
