@@ -54,13 +54,20 @@ export function poolD(x, z, list = POOLS) { let b = 1e9; for (const p of list) {
 // ── 석회 계단. 산비탈에서 층층이 넘쳐 내린 그릇들
 const T = (x, z, y, dx, dz, o) => { const l = Math.hypot(dx, dz); return { x, z, y, dx: dx / l, dz: dz / l, ...o }; };
 export const TERRACES = [T(15.4, -21.4, 6.9, 0.78, -0.62, { n: 9, run: 1.65, h: 0.9, w: 7.8, seed: 5 }), T(-15.4, -47.5, 5.3, -0.93, -0.36, { n: 7, run: 1.9, h: 1.12, w: 8.2, seed: 9 }), T(25.5, -70, 5, 1, 0.12, { n: 6, run: 1.6, h: 0.95, w: 5.2, seed: 14 }), T(-19.6, -20, 7.1, -0.98, 0.2, { n: 3, run: 1.5, h: 0.62, w: 4.4, seed: 21 })];
-/** 그릇 하나: 중심, 반지름, 윗면 높이. 물이 고이고 앞쪽으로 넘친다 */
+/** 그릇의 테두리: 크고 작은 둥근 잎이 겹친 조개 모양. 잎은 볼록하고 사이는 안으로 접힌다 */
+function scallop(r, R, base) { const w = []; let sum = 0; while (sum < TAU * R) { const v = r.range(0.55, 1.9) * Math.min(1, 0.4 + R * 0.35); w.push(v); sum += v; } const t = new Float32Array(A + 1); let j = 0, s = 0; for (let i = 0; i <= A; i++) { const q = (i / A) * sum; while (j < w.length - 1 && q > s + w[j]) s += w[j++]; t[i] = base[i] * (1 + (Math.sin(Math.PI * clamp((q - s) / w[j])) ** 0.6 - 0.6) * w[j] * 0.42 / R); } t[A] = t[0]; return t; }
+/** 그릇 하나: 중심, 반지름, 윗면 높이. 물이 고이고 앞쪽으로 넘친다. 턱의 높이와 폭은 제각각이고, 층은 줄을 맞추지 않는다 */
 export const BASINS = TERRACES.flatMap((t, k) => {
-  const r = rng(t.seed), out = []; let y = t.y;
-  for (let i = 0; i < t.n; i++) {
-    y += t.h * r.range(0.6, 1.4); const u = (i + 0.35) * t.run, W = t.w * (1 - (i / t.n) * 0.45) * r.range(0.9, 1.08), m = Math.max(2, Math.round((W * 2) / 3.5));
-    const put = (u, v, R, yy) => out.push({ ...P(t.x + t.dx * u - t.dz * v, t.z + t.dz * u + t.dx * v, R * r.range(1, 1.35), R, yy, { rot: Math.atan2(t.dx, -t.dz) + r.range(-0.6, 0.6), amp: 0.2, seed: 300 + k * 90 + out.length }), k, tier: i });
-    for (let j = 0; j < m; j++) { const v = m > 1 ? lerp(-W + 1.5, W - 1.5, j / (m - 1)) + r.range(-0.8, 0.8) : 0, bow = (v / t.w) ** 2 * 2.6, R = r.range(1.4, 2.7) * (1 - 0.18 * (i / t.n)), uu = u + bow + r.range(-1.2, 0.8) + R * 0.45, yy = y + r.range(-0.45, 0.45) * t.h - Math.abs(v / t.w) * 0.6; put(uu, v, R, yy); if (r() < 0.72) { const q = r.range(0.5, 1); put(uu - R * 0.8 - q * 0.35, v + r.range(-1, 1) * R * 0.7, q, yy - t.h * r.range(0.3, 0.62)); } } // 벽에 매달린 작은 그릇
+  const r = rng(t.seed), out = [], top = t.n * t.h, gr = t.run / t.h; let y = 0.34;
+  const put = (u, v, R, yy) => { const p = P(t.x + t.dx * u - t.dz * v, t.z + t.dz * u + t.dx * v, R * r.range(1, 1.4), R, yy, { rot: Math.atan2(t.dx, -t.dz) + r.range(-0.7, 0.7), amp: 0.16, seed: 300 + k * 190 + out.length }); p.t = scallop(r, R, p.t); out.push({ ...p, k }); };
+  while (y < top) {
+    const q = y / top, W = t.w * (1 - q * 0.42) * r.range(0.82, 1.1), dy = (0.45 + 1.9 * r() ** 1.25) * Math.min(1, 0.3 + t.h * 0.7), wob = r() * 40; let v = -W + r() * 1.3;
+    while (v < W) {
+      const R = (r() < 0.38 ? r.range(2, 3.1) : r.range(0.85, 1.7)) * (1 - 0.2 * q), yy = t.y + y + ((vn(v * 0.28 + wob, k) - 0.5) * 2.1 + r.range(-0.35, 0.35)) * dy - Math.abs(v / t.w) * 0.55, u = (y - 0.25) * gr + (v / t.w) ** 2 * 2.6 + r.range(-1.9, 0.9) + R * 0.4; put(u, v, R, Math.max(yy, t.y + 0.3));
+      for (let j = r() < 0.6 ? 1 + (r() < 0.35) : 0; j > 0; j--) { const c = r.range(0.32, 0.8); if (yy - t.y > 0.9) put(u - R * 0.85 - c * 0.2, v + r.range(-1, 1) * R * 0.85, c, yy - r.range(0.25, 0.9)); } // 벽에 매달린 작은 그릇
+      v += R * r.range(1.05, 1.6);
+    }
+    y += dy;
   }
   return out;
 });
@@ -69,8 +76,10 @@ const boxes = TERRACES.map((t, k) => { const b = BASINS.filter((q) => q.k === k)
 export function terraceK(x, z) { let k = 0; TERRACES.forEach((t, i) => { const b = boxes[i]; if (x < b[0] - 4 || x > b[1] + 4 || z < b[2] - 4 || z > b[3] + 4) return; const dx = x - t.x, dz = z - t.z, u = dx * t.dx + dz * t.dz, v = dz * t.dx - dx * t.dz; k = Math.max(k, (1 - ss(t.w * 0.75, t.w * 1.25, Math.abs(v))) * ss(-4.5, -1, u) * (1 - ss(t.n * t.run + 1, t.n * t.run + 5, u))); }); return k; }
 
 // ── 김과 유황이 나오는 구멍 [x, z, 세기, 유황 번짐 반경]
-export const VENTS = [[-14.4, -9.6, 1, 4.2], [9.2, 12.8, 0.9, 3.4], [19.6, -13.2, 0.8, 4], [-13, -58.6, 0.9, 3], [12, -49.6, 0.55, 2.6], [27, -45, 0.8, 4], [-24, -34, 1, 4.6], [23.6, -80.6, 0.8, 3.4], [-19, -104, 0.7, 3.6], [-31, 2, 0.8, 4.5], [31, -100, 0.7, 3.4], [-30, -72, 0.7, 4], [14.5, 4.5, 0.4, 2.4]];
-export const ventK = (x, z) => { let k = 0; for (const [a, b, , r] of VENTS) { const d = Math.hypot(x - a, z - b); if (d < r * 1.6) k = Math.max(k, 1 - ss(r * 0.25, r * 1.5, d)); } return k; };
+export const VENTS = [[-14.4, -9.6, 1, 4.2], [9.2, 12.8, 0.9, 3.4], [21.2, -11.6, 0.8, 3], [-13, -58.6, 0.9, 3], [12, -49.6, 0.55, 2.6], [27, -45, 0.8, 4], [-24, -34, 1, 4.6], [23.6, -80.6, 0.8, 3.4], [-19, -104, 0.7, 3.6], [-31, 2, 0.8, 4.5], [31, -100, 0.7, 3.4], [-30, -72, 0.7, 4], [14.5, 4.5, 0.4, 2.4]];
+/** 유황이 번진 정도. 가장자리가 갈라지고 안쪽도 군데군데 빈 부스러기 모양이라 매끈한 덩어리로 보이지 않는다 */
+export const ventK = (x, z) => { let k = 0; for (const [a, b, , r] of VENTS) { const d = Math.hypot(x - a, z - b); if (d < r * 1.7) k = Math.max(k, 1 - ss(r * 0.15, r * 1.05, d * (0.45 + 1.15 * fb(x * 0.55 + a, z * 0.55, 3)))); } return k && k * ss(0.40, 0.62, fb(x * 0.8 + 7, z * 0.8, 3) + 0.12 * k); };
+export const nearVent = (x, z, k = 1.15) => VENTS.some(([a, b, , r]) => Math.hypot(x - a, z - b) < r * k);
 /** 가끔 솟구치는 간헐천의 낮은 흰 언덕 */
 export const GEYSER = { x: 13.6, z: -97.5, r: 3.4, h: 0.85 };
 export const KNOLL = { x: 1.6, z: 27 };

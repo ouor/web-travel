@@ -21,10 +21,10 @@ export default {
   weather: { wind: 0.5, breath: false },
 
   async build({ world, step }) {
-    await step(0.05); height(0, 0); await step(0.3); const uni = makeLook(world), hide = []; await step(0.45);
-    buildGround(world, uni); await step(0.6); buildDome(world, uni); buildVolcano(world, uni); buildPlume(world, uni); runSky(world, uni);
+    await step(0.05); height(0, 0); await step(0.3); const uni = makeLook(world), hide = []; hide.low = []; await step(0.45);
+    buildGround(world, uni, hide); await step(0.6); buildDome(world, uni); buildVolcano(world, uni); buildPlume(world, uni); runSky(world, uni);
     buildPools(world, uni, hide); buildSea(world, uni, hide); buildMud(world, uni);
     buildSteam(world, uni, hide); buildGeyser(world, uni, hide);
-    await step(0.7); const sm = sinterMat(world, uni); buildTerraces(world, sm); buildRims(world, sm); await step(0.85); buildRocks(world, uni, hide); buildPlay(world, uni);
+    await step(0.7); const sm = sinterMat(world, uni); buildTerraces(world, sm, hide); buildRims(world, sm, hide); await step(0.85); buildRocks(world, uni, hide); buildPlay(world, uni, hide);
   },
 };
