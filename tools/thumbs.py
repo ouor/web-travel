@@ -7,6 +7,7 @@ from PIL import Image
 from browser import open_page
 a = argparse.ArgumentParser(); a.add_argument('maps', nargs='*'); a.add_argument('--port', type=int, default=5273); a.add_argument('--wait', type=float, default=1.5); o = a.parse_args(); errors = []; shots = {}
 with open_page(960, 540, errors) as page:
+    page.add_init_script("try { localStorage.removeItem('travel:people'); } catch {}") # 사람 설정은 기본값에서 시작한다
     page.goto(f'http://localhost:{o.port}/' + (f'?map={o.maps[0]}' if o.maps else '')); page.wait_for_selector('body[data-ready=yes]', timeout=90000); page.add_style_tag(content='body > :not(canvas) { display: none !important }')
     for i in o.maps or page.evaluate('dbg.MAPS.map(m => m.id)'):
         page.evaluate('async id => { if (dbg.game.world.def.id !== id) await dbg.pickMap(dbg.MAPS.find(m => m.id === id)); dbg.player.root.visible = false; }', i); page.wait_for_timeout(int(o.wait * 1000))
