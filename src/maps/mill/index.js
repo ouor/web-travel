@@ -23,7 +23,7 @@ export default {
   title: { from: [72, 7, 4], to: [-20, 9.5, -4] },
   times: ['dusk', 'fog', 'night'],
   lighting: {
-    dusk: { label: '등불 켜는 저녁', az: 246, el: 14, sun: 0xffb06a, si: 5.4, hs: 0xaeacba, hg: 0x7a6b5a, hi: 2.0, fog: 0xb0957a, fd: 0.0042, hi_: 0x5d6478, lo: 0xdcb58a, glow: 0xffa858, lamp: 0.72, star: 0, exp: 1.12, cloud: 0.62, toon: 0.4 },
+    dusk: { label: '등불 켜는 저녁', az: 246, el: 14, sun: 0xffb06a, si: 5.4, hs: 0xaeacba, hg: 0x8c7863, hi: 2.2, fog: 0xb0957a, fd: 0.0042, hi_: 0x5d6478, lo: 0xdcb58a, glow: 0xffa858, lamp: 0.72, star: 0, exp: 1.12, cloud: 0.62, toon: 0.4 },
     fog: { base: 'day', icon: 'fog', label: '안개 낀 새벽', az: 118, el: 24, sun: 0xf1e6d6, si: 0.42, hs: 0xc6ccce, hg: 0x8d877a, hi: 2.35, fog: 0xb9bdbb, fd: 0.0175, hi_: 0xa9b0b3, lo: 0xbfc2bf, glow: 0x6e675a, lamp: 0.8, exp: 1.05, cloud: 0.95, toon: 0.4 },
     night: { label: '가스등 밤', az: 232, el: 34, sun: 0xa9bde0, si: 1.3, hs: 0x5c6c92, hg: 0x4a3f38, hi: 0.95, fog: 0x2b2a33, fd: 0.0058, hi_: 0x0d1322, lo: 0x3d3742, glow: 0x8a94b4, lamp: 1, star: 0.25, exp: 1.25, cloud: 0.55, toon: 0.56 },
   },

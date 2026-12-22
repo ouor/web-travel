@@ -115,7 +115,7 @@ vec2 p=vWP.xz,q=vK.y>.5?p.yx:p,w=fwidth(q);float ds=distance(cameraPosition,vWP)
 float dirt=smoothstep(.35,.7,vK.z+.5*(fbm2(p*.8)-.5));vec4 s=settCol(q,w,c);vec3 ea=vec3(.05,.042,.034)*(.6+.8*fbm2(p*1.6))*(.8+.4*n2(p*17.));ea=mix(ea,vec3(.045,.055,.02)*(.5+n2(p*9.)),smoothstep(.55,.8,fbm2(p*.23+3.))*smoothstep(.6,1.,vK.z)); 
 float pud=smoothstep(.565,.62,low+.05*(n2(p*2.1)-.5)-.25*dirt)*uWet*step(.9,gN.y),mud=smoothstep(.48,.74,mac+.14*n2(p*3.));
 c=mix(s.rgb*(.8+.35*mac),ea,mud*.3);c=mix(c,ea,dirt);bump+=(vec3(1.,0.,0.)*(vK.y>.5?gSett.y:gSett.x)+vec3(0.,0.,1.)*(vK.y>.5?gSett.x:gSett.y))*.62*(1.-dirt)*(1.-pud*.94);
-float wt=uWet*(.55+.45*smoothstep(.3,.6,low));c*=1.-wt*.45;c=mix(c,c*.5+vec3(.006,.005,.004),pud);diffuseColor.rgb=c;
+float wt=uWet*(.55+.45*smoothstep(.3,.6,low));c*=1.-wt*.3;c=mix(c,c*.5+vec3(.006,.005,.004),pud);diffuseColor.rgb=c;
 float film=wt*s.a*(1.-dirt);rgh=mix(mix(.92,.36,film),.12,pud);rgh+=smoothstep(12.,60.,ds)*mix(.32,.22,pud);
 {float nv=max(dot(gV,normalize(gN+bump*.4)),0.),fr=.03+.97*pow(1.-nv,5.);vec3 N=normalize(gN+bump*.18*(1.-pud)+vec3(n2(p*5.+uTime*.3)-.5,0.,n2(p*5.+7.-uTime*.3)-.5)*.012*pud),R=reflect(-gV,N);R.y=max(R.y,.01);
  float kf=fr*(pud*.92+film*.34)*mix(.3,1.,smoothstep(.984,.9995,gN.y));if(kf>.004&&gIn<.5){vec4 m=mirrorAt(vWP,normalize(R),mix(3.6,.6,pud));add+=mix(skyBase(normalize(R))*.8*mix(.12,1.,lm(vWP.xz).a),m.rgb,m.a)*kf;diffuseColor.rgb*=1.-kf;}}
@@ -162,7 +162,7 @@ function patch(key, head, body, extra = {}, o = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(bump,0.)).xyz);')
       .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-{vec4 L=lm(vWP.xz+gN.xz*.7);float hg=vWP.y-land(vWP.xz),vis=mix(mix(L.a,1.,smoothstep(0.,22.,hg)),.5+.5*exp(-gWin*.3),gIn);reflectedLight.indirectDiffuse*=vis;
+{vec4 L=lm(vWP.xz+gN.xz*.7);float hg=vWP.y-land(vWP.xz),vis=mix(mix(mix(L.a,sqrt(L.a),.75)*1.12,1.,smoothstep(0.,22.,hg)),.5+.5*exp(-gWin*.3),gIn);reflectedLight.indirectDiffuse*=vis;
  reflectedLight.indirectDiffuse+=diffuseColor.rgb*L.rgb*uLamp*exp(-max(hg-3.4,0.)*mix(.24,.1,gIn))*(.72+.28*gN.y);
  // 등 가까이에서도 하얗게 타지 않게 누른다
  float l=max(reflectedLight.directDiffuse.r,reflectedLight.directDiffuse.g);reflectedLight.directDiffuse/=1.+max(l-.55,0.)*.9;reflectedLight.directSpecular=min(reflectedLight.directSpecular*.6,vec3(.9));totalEmissiveRadiance+=add;}`)
