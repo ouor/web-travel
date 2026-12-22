@@ -4,7 +4,7 @@ import { clamp, lerp, ss } from '../../lib/util.js';
 
 export const WL = -1.1, WH = 1.35, RISE = 2.4; // 아래 물, 위 물, 갑문이 올리는 땅 높이
 export const LOCK = { x0: 50, x1: 70 };
-export const BOUND = { x: -14, z: 21, rx: 92, rz: 87, rect: true }; // x -103..75, z -63..105
+export const BOUND = { x: -12, z: 21, rx: 94, rz: 87, rect: true }; // x -103..79, z -63..105
 /** 운하의 반폭. 갑실에서 좁아진다 */
 export const half = (x) => (x < 45 ? 5 : x < 49 ? lerp(5, 2.4, (x - 45) / 4) : x < 71 ? 2.4 : x < 75 ? lerp(2.4, 5, (x - 71) / 4) : 5);
 export const hill = (z) => { const t = z - 48, n = -z - 70; return t > 0 ? (t < 8 ? 0.010625 * t * t : t < 80 ? 0.17 * (t - 4) : 12.92 + 0.09 * (t - 80)) : n > 0 ? 0.07 * n : 0; };

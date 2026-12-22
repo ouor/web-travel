@@ -38,7 +38,7 @@ export function channel(s, mats) {
   strip(-460, 70.1, WL, 2); strip(69.9, 104, WH, 1); s.world.waters.push((p) => Math.hypot(Math.max(0, Math.abs(p.x - 68) - 3), p.z) + Math.max(0, p.y - 6)); s.world.waters.push((p) => 21 + Math.max(0, Math.abs(p.z) - 5)); // 갑문의 물소리, 운하의 잔물결
 }
 /** 물에서 올라오는 계단. q 는 어느 쪽 뭍인지 */
-const STAIRS = [{ x: -52, q: 1 }, { x: 30, q: -1 }, { x: 84, q: 1 }], GAPS = [...STAIRS.map((t) => [t.q, t.x - 1.4, t.x + 1.4]), ...[50, 70].flatMap((x) => [[-1, x, x + 1.5], [1, x, x + 1.5]])];
+const STAIRS = [{ x: -52, q: 1 }, { x: 30, q: -1 }, { x: 76.2, q: 1 }], GAPS = [...STAIRS.map((t) => [t.q, t.x - 1.4, t.x + 1.4]), ...[50, 70].flatMap((x) => [[-1, x, x + 1.5], [1, x, x + 1.5]])];
 function stairs(s, { x, q }) { const y = land(x, 0), lo = x > 70 ? WH : WL, h = half(x), n = 7, w = 1.5; for (let i = 0; i < n; i++) { const G = s.raw(x, 0), t = lerp(lo - 0.55, y, (i + 1) / n), X = x + (i - n / 2) * 0.34; G.box(m.cope, X, lo - 1, q * (h - w / 2), 0.36, t - lo + 1, w); } s.floor(x - 1.3, x + 1.2, Math.min(q * (h - w), q * (h + 0.7)), Math.max(q * (h - w), q * (h + 0.7)), (px) => lerp(lo - 0.55, y, Math.min(1, Math.max(0, (px - x + 1.2) / 2.2)))); }
 
 /** 좁은 갑문. 아래 문은 열려 벽에 붙어 있고, 위 문은 닫혀 틈마다 물이 샌다 */
