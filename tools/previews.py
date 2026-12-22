@@ -7,10 +7,10 @@ import argparse, base64, os, subprocess, tempfile
 from browser import open_page
 W, H, FPS, SEC = 640, 360, 24, 2.6
 SHOTS = {
-    'nungol': [(0, 30, 0, 0.02, 'dusk', None)], 'byeolbit': [],
+    'nungol': [(6, 18.5, -0.3, 0.02, 'night', None)], 'byeolbit': [(-12, 24.5, 0.6, 0, 'night', None), (-1, 8, 3.14, 0, 'dawn', None)],
     'gangnam': [(262, 20, 0.6, -0.12, 'dusk', None), (-215, -52, 0.3, 0, 'night', None)],
     'hanabi': [(0, 46, 0, -0.06, 'night', None), (27, 17, 3.14, -0.02, 'night', None)],
-    'haison': [], 'canada': [(-29.5, 32, -1.57, 0.03, 'morning', None), (-30, 31, 0.75, -0.16, 'night', None)],
+    'haison': [(0, -8.5, 0, -0.1, 'dusk', None), (0, -77, 0, -0.08, 'night', None)], 'canada': [(-29.5, 32, -1.57, 0.03, 'morning', None), (-30, 31, 0.75, -0.16, 'night', None)],
     'shinjuku': [(-112, 4, -0.9, -0.05, 'rush', 0), (2, 3.2, -1.57, 0, 'rush', -12)],
     'gyeongbu': [(0.2, 38, 3.14, 0.02, 'day', None), (0, 10, 0, 0.03, 'day', None)],
 }
