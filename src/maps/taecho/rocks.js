@@ -17,7 +17,7 @@ function shaped(d, f) { const b = ball(d), n = b.p.length, p = new Float32Array(
 
 /** 모난 용암 덩어리: 여러 평면으로 깎은 뒤 갈라진 틈과 거친 겉을 더한다 */
 function clinker(seed, { flat = 1, planes = 13, rough = 0.2, round = 0.35, crack = 0.12 } = {}) {
-  const r = rng(seed), P = Array.from({ length: planes }, () => { const z = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s, r.range(0.62, 0.98)]; }), o = r() * 90;
+  const r = rng(seed), P = Array.from({ length: planes }, () => { const z = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s, r.range(0.52, 0.96)]; }), o = r() * 90;
   return (x, y, z) => {
     let d = 1.15; for (const p of P) { const c = x * p[0] + y * p[1] + z * p[2]; if (c > 0.05) d = Math.min(d, p[3] / c); } d = lerp(d, 0.92, round);
     const big = n3(x * 1.9 + o, y * 1.9, z * 1.9) - 0.5, m = n3(x * 4.6 + o, y * 4.6 + 9, z * 4.6) - 0.5, s = n3(x * 11 + o, y * 11, z * 11 + 5) - 0.5, [a, b] = wor(x * 2.3 + o, y * 2.3, z * 2.3 + o); d *= 1 + big * rough * 1.5 + m * rough * 0.8 + s * rough * 0.28 - crack * (1 - ss(0.02, 0.2, b - a)) + (0.5 - a) * rough * 0.4; return [x * d, y * d * flat, z * d];
@@ -28,7 +28,7 @@ function cauli(seed) { const o = rng(seed)() * 60; return (x, y, z) => { const a
 /** 스트로마톨라이트: 얕은 바다에서 미생물이 층층이 쌓아 올린 둥근 기둥 */
 function stroma(seed) { const o = rng(seed)() * 60; return (x, y, z) => { const a = wor(x * 1.7 + o, y * 1.2, z * 1.7), n = n3(x * 2.4 + o, y * 2.4, z * 2.4) - 0.5, h = y > 0 ? Math.pow(y, 0.62) : y, R = Math.pow(Math.max(0, 1 - Math.abs(y) ** 2.1), 0.5) / Math.max(0.12, Math.hypot(x, z)) * Math.hypot(x, z), neck = y < 0.2 ? lerp(0.74, 1, ss(-0.7, 0.2, y)) : 1, l = 1 + 0.045 * Math.sin(h * 26 + n * 6), s = (1 + n * 0.26 + Math.max(0, 0.5 - a[0]) * 0.22) * neck * l, t = Math.hypot(x, z) || 1e-4; return [(x / t) * R * s, h * (1 + n * 0.16) + Math.max(0, 0.5 - a[0]) * 0.1, (z / t) * R * s]; }; }
 /** 앉기 좋은 납작한 바위. 윗면을 y=0 에 맞춘다 */
-function slab(seed) { const f = clinker(seed, { flat: 1, planes: 11, rough: 0.13, round: 0.45, crack: 0.05 }), o = seed; return (x, y, z) => { const p = f(x, y, z); const t = 0.018 * (n3(p[0] * 3 + o, 2, p[2] * 3) - 0.5); if (p[1] > 0) p[1] = Math.min(p[1] * 0.6 - 0.12, t); else p[1] = p[1] * 0.75 - 0.12; return p; }; }
+function slab(seed) { const f = clinker(seed, { flat: 1, planes: 11, rough: 0.13, round: 0.45, crack: 0.05 }), o = seed; return (x, y, z) => { const p = f(x, y, z); const t = 0.018 * (n3(p[0] * 3 + o, 2, p[2] * 3) - 0.5); if (p[1] > 0) p[1] = Math.min(p[1] * 0.6 - 0.12, t); else { p[1] = p[1] * 1.15 - 0.12; const k = 1 + 0.3 * ss(-0.1, -0.7, p[1]); p[0] *= k; p[2] *= k; } return p; }; }
 
 /** 거리에 따라 성긴 모양으로 바꾸고, 보이지 않는 것은 건너뛰는 인스턴스 무리 */
 export class Field {
@@ -61,10 +61,10 @@ const rockMat = (world, uni) => patched(world, uni, 'rock', {}, { common: `${SOI
 
 /** 바위·유황·스트로마톨라이트를 놓고 충돌과 앉을 자리를 등록한다 */
 export function buildRocks(world, uni, hide) {
-  const F = new Field(world, rockMat(world, uni)), r = rng(515), big = [1, 2, 3, 4].map((s) => F.kind(clinker(s * 11, { planes: 12 + s, rough: 0.2 + s * 0.012, flat: 0.86 }), [13, 6, 3, 1], [5, 13, 32])), knob = [5, 6].map((s) => F.kind(clinker(s * 11, { round: 0.4, rough: 0.34, crack: 0.2, flat: 0.8 }), [11, 5, 2], [8, 20])), sul = [1, 2, 3].map((s) => F.kind(cauli(s * 7), [14, 7, 3, 1], [6, 15, 34])), dome = [1, 2, 3].map((s) => F.kind(stroma(s * 5), [14, 7, 3], [8, 22])), flat = [3, 4].map((s) => F.kind(slab(s * 17), [14, 7, 3], [8, 22]));
+  const F = new Field(world, rockMat(world, uni)), r = rng(515), big = [1, 2, 3, 4].map((s) => F.kind(clinker(s * 11, { planes: 9 + s, rough: 0.19 + s * 0.012, round: 0.1, flat: 0.82 }), [13, 6, 3, 1], [5, 13, 32])), knob = [5, 6].map((s) => F.kind(clinker(s * 11, { round: 0.22, rough: 0.26, crack: 0.14, flat: 0.8 }), [11, 5, 2], [8, 20])), sul = [1, 2, 3].map((s) => F.kind(cauli(s * 7), [14, 7, 3, 1], [6, 15, 34])), dome = [1, 2, 3].map((s) => F.kind(stroma(s * 5), [14, 7, 3], [8, 22])), flat = [3, 4].map((s) => F.kind(slab(s * 17), [14, 7, 3], [8, 22]));
   const colOf = (x, z) => { const n = fb(x * 0.052 + 9, z * 0.052 - 4, 3), pd = poolD(x, z); return [ss(0.46, 0.62, n) * 0.62 + r.range(-0.1, 0.12), Math.max(pd < 1.6 ? 0.42 * (1 - ss(0.2, 1.6, pd)) : 0, terraceK(x, z) * 0.5), 0]; };
   /** 바위 하나. sink 는 땅에 묻히는 비율. 허리보다 큰 것은 막고, 작은 것은 밟고 넘는다 */
-  const put = (x, z, s, o = {}) => { const k = o.kind ?? r.pick(s < 0.34 ? knob : big), y = height(x, z), S = [s * r.range(0.82, 1.25), s * r.range(0.68, 1.02), s * r.range(0.82, 1.25)], m = M(x, y + S[1] * (o.lift ?? 0.22), z, r.range(-0.3, 0.3), r() * 6.28, r.range(-0.3, 0.3), S); F.add(k, m, o.col ?? colOf(x, z), s * 1.15); if (s > 0.36 && !o.free) world.addCyl(x, z, s * 0.78, y + S[1] * 0.92); };
+  const put = (x, z, s, o = {}) => { const k = o.kind ?? r.pick(s < 0.34 ? knob : big), y = height(x, z) + 0.16 * (1 - ss(0.5, 1.5, poolD(x, z))), S = [s * r.range(0.82, 1.25), s * r.range(0.68, 1.02), s * r.range(0.82, 1.25)], m = M(x, y + S[1] * (o.lift ?? 0.22), z, r.range(-0.3, 0.3), r() * 6.28, r.range(-0.3, 0.3), S); F.add(k, m, o.col ?? colOf(x, z), s * 1.15); if (s > 0.36 && !o.free) world.addCyl(x, z, s * 0.78, y + S[1] * 0.92); };
   const heap = (x, z, n, s, spread, chk = true) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * spread, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (chk && !open(px, pz, 0.25)) continue; put(px, pz, s * r.range(0.35, 1.1) * (1 - (d / spread) * 0.45)); } };
   const nearCam = (x, z) => Math.hypot(x - 6.6, z - 15.5) < 2.2 || Math.hypot(x - 1.6, z - 27) < 2.4;
   // 온천 뒤와 비탈 아래에 쌓인 용암
@@ -81,6 +81,6 @@ export function buildRocks(world, uni, hide) {
   // 얕은 바다의 스트로마톨라이트
   let n = 0; for (let i = 0; i < 2600 && n < 300; i++) { const x = r.range(9, 36), z = r.range(-166, -149.5), y = height(x, z), g = fb(x * 0.2 + 4, z * 0.2, 2); if (y > -0.04 || y < -1.3 || g < 0.43 || (Math.abs(x - 20.5) < 1.6 && z > -156)) continue; const s = (0.14 + 0.36 * r() ** 1.5) * (g > 0.55 ? 1.25 : 0.9), top = r.range(0.06, 0.42), h = Math.max(0.16, (top - y + 0.12) / 1.25); F.add(r.pick(dome), M(x, y + h * 0.35, z, 0, r() * 6.28, 0, [s, h, s]), [0, 0, 2], s * 1.3); world.addCyl(x, z, s * 0.86, y + h * 1.33); n++; }
   // 앉기 좋은 바위
-  for (const [x, z, yaw, s] of [[3.6, 26.4, Math.PI + 0.15, 0.72], [6.2, 8.8, -1.75, 0.6], [-2.6, -24.6, -1.9, 0.6], [6.6, -65.5, -1.2, 0.62], [9.2, -99.4, 0.95, 0.6], [17.4, -147.4, Math.PI - 0.1, 0.72], [24.6, -145.6, Math.PI + 0.2, 0.62]]) { const y = height(x, z), t = y + 0.37; F.add(flat[(n = (n + 1) % 2)], M(x, t, z, 0, r() * 6.28, 0, [s, 0.62, s]), [0.18, 0.1, 0], s * 1.2); world.addSeat({ x: x + Math.sin(yaw) * 0.12, z: z + Math.cos(yaw) * 0.12, y: t - 0.01, yaw }); world.addCyl(x, z, Math.min(0.42, s * 0.66), t); }
+  for (const [x, z, yaw, s] of [[3.6, 26.4, Math.PI + 0.15, 0.72], [6.2, 8.8, -1.75, 0.6], [-2.6, -24.6, -1.9, 0.6], [6.6, -65.5, -1.2, 0.62], [9.2, -99.4, 0.95, 0.6], [17.4, -147.4, Math.PI - 0.1, 0.72], [24.6, -145.6, Math.PI + 0.2, 0.62]]) { const y = height(x, z), t = y + 0.37; F.add(flat[(n = (n + 1) % 2)], M(x, t, z, 0, r() * 6.28, 0, [s, 0.7, s]), [0.18, 0.1, 0], s * 1.2); for (let i = 0; i < 5; i++) { const a = yaw + Math.PI + r.range(-1.5, 1.5), d = s * r.range(0.95, 1.25); put(x + Math.sin(a) * d, z + Math.cos(a) * d, r.range(0.1, 0.24)); } world.addSeat({ x: x + Math.sin(yaw) * 0.12, z: z + Math.cos(yaw) * 0.12, y: t - 0.01, yaw }); world.addCyl(x, z, Math.min(0.42, s * 0.66), t); }
   F.build(); hide.low = F.kinds.flatMap((K) => K.mesh.map((m, l) => [m, K.geos[l], K.geos[Math.min(l + 1, K.geos.length - 1)]])); return F;
 }

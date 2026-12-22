@@ -14,9 +14,9 @@ export default {
   spawn: { x: 6.6, z: 15.5, yaw: Math.PI + 0.2 },
   times: ['dusk', 'day', 'night'],
   lighting: {
-    dusk: { az: 341.5, el: 6.2, sun: 0xffb87c, si: 6.4, hs: 0xd9d2d6, hg: 0x9c8c80, hi: 2.0, fog: 0xe3b48d, fd: 0.00085, hi_: 0x666f8a, lo: 0xf2be92, glow: 0xffb862, lamp: 0, star: 0, exp: 1.14, cloud: 0.48, toon: 0.4 },
-    day: { az: 312, el: 46, sun: 0xfff0dc, si: 3.6, hs: 0xd8cfc4, hg: 0xa58d74, hi: 1.35, fog: 0xd8c2a6, fd: 0.0011, hi_: 0x93a3a6, lo: 0xe6cfae, glow: 0xfff0cf, lamp: 0, star: 0, exp: 0.95, cloud: 0.42 },
-    night: { az: 338, el: 18, si: 1.4, sun: 0xb4c4ff, hs: 0x5a6e9c, hg: 0x4a4550, hi: 1.25, fog: 0x1a2338, fd: 0.0012, hi_: 0x060a1a, lo: 0x24304c, cloud: 0.36, exp: 1.25 },
+    dusk: { az: 341.5, el: 6.2, sun: 0xffb87c, si: 6.4, hs: 0xe2d5cc, hg: 0xa08c7a, hi: 2.0, fog: 0xe3b48d, fd: 0.00085, hi_: 0x666f8a, lo: 0xf2be92, glow: 0xffb862, lamp: 0, star: 0, exp: 1.14, cloud: 0.48, toon: 0.4 },
+    day: { az: 312, el: 46, sun: 0xfff0dc, si: 3.6, hs: 0xd8cfc4, hg: 0xa58d74, hi: 1.35, fog: 0xd8c2a6, fd: 0.0011, hi_: 0x93a3a6, lo: 0xe6cfae, glow: 0xfff0cf, lamp: 0, star: 0, exp: 1.06, cloud: 0.42 },
+    night: { az: 340, el: 21, si: 1.4, sun: 0xb4c4ff, hs: 0x5a6e9c, hg: 0x4a4550, hi: 1.25, fog: 0x1a2338, fd: 0.0012, hi_: 0x060a1a, lo: 0x24304c, cloud: 0.36, exp: 1.25 },
   },
   weather: { wind: 0.5, breath: false },
 

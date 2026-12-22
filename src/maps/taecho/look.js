@@ -71,7 +71,7 @@ vec3 toWorld(vec3 n){return normalize((vec4(n,0.)*viewMatrix).xyz);}`;
 /** 용암·녹·유황·석회·미생물 깔개를 섞는 땅의 색. z = (깔개, 석회, 녹, 유황), q = (용암, 물기, 열) */
 export const SOIL = /* glsl */`
 void soil(vec3 P,vec4 z,vec3 q,float far,out vec3 col,out float rough,out vec3 bump,out float wetK,vec3 W){
- vec4 a=tri(P*.043,W),b=tri(P*.21,W),c=tri(P*.93,W);float n=a.r*.45+b.g*.35+c.g*.2,fine=mix(c.a,.5,far*.6);
+ vec4 a=tri(P*.043,W),b=tri(P*.21,W),c=tri(P*.93,W);vec4 e=tri(P*.0117+.31,W);b=mix(b,b*.35+e.gbra*.65,far);float n=a.r*.45+b.g*.35+c.g*.2,fine=mix(c.a,.5,far*.6);
  vec3 g1=triN(P*.93,W,0.),g2=triN(P*.27,W,.5),g3=triN(P*2.7,W,.35);
  col=mix(vec3(.085,.066,.052),vec3(.20,.155,.115),b.r*.5+fine*.5);col=mix(col,vec3(.25,.15,.075),cut(.32,a.g,.2)*.55);rough=.95;bump=g1*.9+g3*.5;
  float lv=cut(q.x,n*.6+b.b*.4,.10);vec3 lc=mix(vec3(.022,.021,.024),vec3(.088,.074,.070),c.g*.6+fine*.4);lc=mix(lc,vec3(.15,.075,.042),smoothstep(.56,.86,b.r*.6+a.g*.4)*.75);lc*=.55+.75*smoothstep(.2,.7,c.b);col=mix(col,lc,lv);bump=mix(bump,g1*1.9+g2*1.5+g3*.9,lv);rough=mix(rough,.8,lv);
