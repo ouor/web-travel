@@ -8,28 +8,17 @@
 </head>
 <body>
   <canvas id="view" aria-label="걸어 다닐 수 있는 3D 풍경"></canvas>
-  <main id="intro">
-    <h1>눈골마을</h1>
-    <p id="lead">눈 내리는 산골 마을을 천천히 걸어 보세요.</p>
-    <button id="start" disabled>여는 중</button>
-    <div id="bar"><i></i></div>
-    <section><h2>맵</h2><div class="pick" id="maps"></div></section>
-    <section><h2>캐릭터</h2><div class="pick" id="chars"></div></section>
-    <dl class="desk"><div><dt>W A S D</dt><dd>걷기</dd></div><div><dt>Shift</dt><dd>달리기</dd></div><div><dt>Space</dt><dd>뛰기</dd></div><div><dt>마우스</dt><dd>둘러보기, 휠로 거리</dd></div></dl>
-    <p class="touch">왼쪽 화면을 밀어 걷고, 오른쪽 화면을 밀어 둘러보세요.</p>
-  </main>
-  <p id="place" aria-live="polite"></p>
-  <div id="hud" hidden>
-    <button data-act="menu"><kbd>V</kbd><span>맵과 캐릭터</span></button>
-    <button data-act="time"><kbd>T</kbd><span id="time">해질녘</span></button>
-    <button data-act="wave"><kbd>E</kbd><span>손 흔들기</span></button>
-    <button data-act="sit"><kbd>C</kbd><span>앉기</span></button>
-    <button data-act="sound"><kbd>M</kbd><span id="snd">소리 끄기</span></button>
-    <button data-act="hide"><kbd>H</kbd><span>화면만 보기</span></button>
-    <button data-act="jump" class="touch"><span>뛰기</span></button>
-  </div>
+  <div id="cover"></div>
+  <main id="intro"><h1></h1><button id="start" type="button" aria-label="걷기 시작" disabled></button></main>
   <div id="stick"><i></i></div>
-  <p id="msg" role="status"></p>
+  <button id="jump" type="button" aria-label="뛰기"></button>
+  <div id="times" aria-hidden="true"></div>
+  <section id="dock" aria-label="메뉴" hidden><p id="name"></p><div id="strip"></div><nav id="tabs"></nav></section>
+  <button id="menu" type="button"></button>
+  <div id="drop" aria-hidden="true"></div>
+  <div id="bar" aria-hidden="true"><i></i></div>
+  <p id="msg" role="alert"></p>
+  <p id="say" aria-live="polite"></p>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

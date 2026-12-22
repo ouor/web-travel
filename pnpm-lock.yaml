@@ -24,6 +24,9 @@ importers:
       cf:
         specifier: ^1.2.0
         version: 1.2.0(@types/node@26.6.12)
+      lucide-static:
+        specifier: ^1.94.0
+        version: 1.94.0
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)
@@ -563,6 +566,9 @@ packages:
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
+
+  lucide-static@1.94.0:
+    resolution: {integrity: sha512-g/BZwgqPboPZwtf7CUJgHCK//zBBzVB4xbFRSBEgY6vad5fFY+YkgIWvRtsxQHnW8QM1WlAkrL/wD48xk8QmuQ==}
 
   miniflare@5.20261216.0:
     resolution: {integrity: sha512-IRoX6RGIohfKz+atTFlTRwazumYCZ+8Ne+JSGuEUEECHqgByRR5H8ZwVoE0CMK3sCThnDA3VekZ2hbHgFXwd7A==}
@@ -1115,6 +1121,8 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  lucide-static@1.94.0: {}
 
   miniflare@5.20261216.0(@types/node@26.6.12):
     dependencies:

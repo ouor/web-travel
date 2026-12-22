@@ -37,9 +37,13 @@ export class Game {
   loadCharacter(entry, onProgress = () => {}) { return this.player.load(entry.url, entry.config, (e) => { if (e.total) onProgress(e.loaded / e.total); }); }
 
   enter() { if (!this.world) return; this.live = true; this.input.setLive(true); this.sound.start(); this.input.lock(); }
+  /** 메뉴를 여는 동안. 카메라는 걷던 자리에 두고 입력만 멈춘다 */
+  pause() { this.input.setLive(false); }
+  resume() { this.input.setLive(true); this.input.lock(); }
   leave() { this.live = false; this.input.setLive(false); this.input.move.x = this.input.move.y = 0; this.input.run = false; }
   get timeOfDay() { return this.times.find((t) => t.id === this.sky.name); }
-  nextTime() { const i = this.times.indexOf(this.timeOfDay); this.sky.set(this.times[(i + 1) % this.times.length]); return this.timeOfDay; }
+  setTime(t) { this.sky.set(t); }
+  nextTime() { const i = this.times.indexOf(this.timeOfDay); this.setTime(this.times[(i + 1) % this.times.length]); }
 
   onStep(side, x, z, yaw, force) {
     const { world, player } = this, g = player.ground(x, z, player.pos.y), kind = world.surfaceAt(x, z, g), road = world.roadDist(x, z) < 0;

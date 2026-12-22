@@ -4,53 +4,70 @@ import './style.css';
 import { Game } from './engine/game.js';
 import { MAPS } from './maps/index.js';
 import { CHARACTERS, fromFile, loadCharacterList } from './characters.js';
+import { ICONS, timeIcon } from './ui/icons.js';
+import { Dock } from './ui/dock.js';
 
-const $ = (s) => document.querySelector(s), touch = matchMedia('(pointer: coarse)').matches, query = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s), touch = matchMedia('(pointer: coarse)').matches, query = new URLSearchParams(location.search), body = document.body;
 const memory = { get: (k) => { try { return localStorage.getItem(`travel:${k}`); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(`travel:${k}`, v); } catch { /* 저장이 막힌 브라우저 */ } } };
 const flash = (el, ms) => { el.classList.add('on'); clearTimeout(el.timer); el.timer = setTimeout(() => el.classList.remove('on'), ms); };
-const say = (t) => { $('#msg').textContent = t; flash($('#msg'), 3200); };
-let game, map = null, who = null, busy = false, entered = false;
+/** 글자는 무언가 실패했을 때만 띄운다 */
+const fail = (t) => { $('#msg').textContent = t; flash($('#msg'), 3600); };
+const progress = (k) => { $('#bar').style.opacity = k < 1 ? 1 : 0; $('#bar i').style.width = `${Math.round(k * 100)}%`; };
+let game, map = null, who = null, wanted = null, opening = false, entered = false, openedAt = 0;
 
-// ── 고르기
-function list(el, items, current, pick) {
-  el.replaceChildren(...items.map((it) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = it.name; b.disabled = busy; b.setAttribute('aria-pressed', String(it === current)); b.onclick = () => it !== current && pick(it); return b; }));
+// ── 맵: 사진으로 덮고, 다 열리면 풍경으로 바꾼다
+function cover(m) { $('#cover').style.backgroundImage = m.thumb ? `url("${m.thumb}")` : ''; $('h1').textContent = document.title = m.name; body.classList.add('opening'); }
+async function pickMap(m) {
+  if (opening) return; const before = map; opening = true; $('#start').disabled = true; closeDock(false); cover(m); progress(0);
+  const open = async (x) => { await game.loadMap(x, progress); map = x; };
+  try { await open(m); memory.set('map', m.id); if (before) { const u = new URL(location.href); u.searchParams.set('map', m.id); history.replaceState(null, '', u); } }
+  catch (e) { console.error(e); map = null; fail('이 맵을 열지 못했어요.'); if (before) { cover(before); await open(before).catch((x) => console.error(x)); } }
+  opening = false; progress(1); body.classList.remove('opening'); $('#start').disabled = !map;
+  if (map && entered) game.enter();
 }
-function refresh() {
-  list($('#maps'), MAPS, map, pickMap); list($('#chars'), CHARACTERS, who, pickCharacter); $('#chars').closest('section').hidden = !CHARACTERS.length;
-  $('#start').disabled = busy || !game?.world; if (!busy) $('#start').textContent = game?.world ? (entered ? '계속 걷기' : '들어가기') : '열 수 없어요'; $('#bar').style.opacity = busy ? 1 : 0;
+// ── 캐릭터: 걷는 동안 받고, 다 받으면 바꾼다
+async function pickCharacter(c) {
+  wanted = c; dock.render();
+  try { const done = await game.loadCharacter(c, (k) => { if (wanted === c && !opening) progress(k); }); if (done) { who = c; memory.set('character', c.id); if (entered) game.player.doWave(); } }
+  catch (e) { console.error(e); if (wanted === c) fail(`${c.name}: 불러오지 못했어요.`); if (c.id.startsWith('drop:')) CHARACTERS.splice(CHARACTERS.indexOf(c), 1); }
+  if (wanted === c) { wanted = null; if (!opening) progress(1); } dock.render();
 }
-const progress = (k) => { $('#bar i').style.width = `${Math.round(k * 100)}%`; };
-async function work(label, fn) { if (busy) return; busy = true; $('#start').textContent = label; progress(0); refresh(); try { await fn(); } finally { busy = false; refresh(); } }
-async function openMap(m) {
-  const before = map; map = m; entered = false; $('h1').textContent = document.title = m.name; $('#lead').textContent = m.lead; refresh();
-  try { await game.loadMap(m, progress); memory.set('map', m.id); $('#time').textContent = game.timeOfDay.label; $('#hud [data-act=time]').hidden = game.times.length < 2; }
-  catch (e) { console.error(e); say(`${m.name}을(를) 열지 못했어요.`); if (game.world && before) { map = before; $('h1').textContent = document.title = before.name; $('#lead').textContent = before.lead; } }
-}
-async function openCharacter(c, onProgress = progress) {
-  try { await game.loadCharacter(c, onProgress); who = c; memory.set('character', c.id); return true; } catch (e) { console.error(e); say(`${c.name} 파일을 불러오지 못했어요.`); return false; }
-}
-const pickMap = (m) => work('여는 중', () => openMap(m)), pickCharacter = (c) => work('캐릭터를 부르는 중', () => openCharacter(c));
+function addFile(f) { if (/\.vrm$/i.test(f.name)) pickCharacter(fromFile(f)); else fail('VRM 파일만 쓸 수 있어요.'); }
 
-// ── 화면 전환과 동작
-function menu(open) { if (busy) return; $('#intro').classList.toggle('gone', !open); $('#hud').hidden = open; if (open) { game.leave(); refresh(); } else { entered = true; $('#start').blur(); game.enter(); } }
-let bare = false; const hide = (v) => { bare = v; document.body.classList.toggle('hide', v); };
-const actions = {
-  time() { $('#time').textContent = game.nextTime().label; }, wave: () => game.player.doWave(), jump: () => game.player.jump(), sit() { game.player.sitting = !game.player.sitting; },
-  sound() { $('#snd').textContent = game.sound.toggle() ? '소리 끄기' : '소리 켜기'; }, hide() { hide(!bare); if (bare) say('H를 누르면 메뉴가 다시 나타나요.'); }, show() { if (bare) hide(false); }, menu() { hide(false); menu(true); },
-};
-$('#start').onclick = () => menu(false);
-$('#hud').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { actions[b.dataset.act](); b.blur(); } });
-addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f || busy) return; if (!/\.vrm$/i.test(f.name)) { say('VRM 파일만 불러올 수 있어요.'); return; } say('캐릭터를 불러오는 중이에요.'); const c = fromFile(f); work('캐릭터를 부르는 중', async () => { if (await openCharacter(c)) say(`${c.name}(으)로 바꿨어요.`); else CHARACTERS.splice(CHARACTERS.indexOf(c), 1); }); });
+// ── 메뉴
+const dock = new Dock($('#dock'), {
+  maps: MAPS, characters: CHARACTERS, pickMap, pickCharacter, addFile, close: () => closeDock(),
+  state: () => ({ map, who, wanted, touch, walking: entered, times: game?.world ? game.times : [], time: game?.world ? game.timeOfDay : null, sound: game.sound, look: game.input.sensitivity }),
+  pickTime: (t) => game.setTime(t), act: (a) => { closeDock(); actions[a](); },
+  sound: (on, v) => { game.sound.set(on, v); memory.set('sound', JSON.stringify({ on, volume: v })); }, look: (v) => { game.input.sensitivity = v; memory.set('look', v); },
+});
+function menuButton() { const open = dock.open; $('#menu').innerHTML = open ? ICONS.close : ICONS.menu; $('#menu').setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴'); $('#menu').setAttribute('aria-expanded', String(open)); body.classList.toggle('docked', open); }
+function openDock() { if (dock.open || opening || !game) return; openedAt = performance.now(); if (entered) game.pause(); $('#times').classList.remove('on'); dock.show(); menuButton(); }
+function closeDock(resume = true) { if (!dock.open) return; dock.hide(); menuButton(); document.activeElement?.blur(); if (resume && entered) game.resume(); }
+function start() { if (opening || !map || entered) return; closeDock(false); entered = true; body.classList.add('walking'); $('#start').blur(); game.enter(); }
+function showTimes() {
+  if (game.times.length < 2) return; game.nextTime(); const now = game.timeOfDay;
+  $('#times').replaceChildren(...game.times.map((t) => { const i = document.createElement('i'); i.innerHTML = timeIcon(t); i.classList.toggle('now', t === now); return i; })); $('#say').textContent = now.label; flash($('#times'), 1500);
+}
+const actions = { jump: () => game.player.jump(), wave: () => game.player.doWave(), sit() { game.player.sitting = !game.player.sitting; }, time: showTimes, menu: openDock };
+
+$('#start').innerHTML = ICONS.play; $('#start').onclick = start; $('#jump').innerHTML = ICONS.jump; $('#jump').onpointerdown = (e) => { e.preventDefault(); if (game.input.live) actions.jump(); }; $('#jump').onclick = (e) => { if (!e.detail && game.input.live) actions.jump(); };
+$('#menu').onclick = () => (dock.open ? closeDock() : openDock()); menuButton();
+$('#view').addEventListener('click', () => { if (dock.open) closeDock(); else if (!entered) start(); });
+addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat || performance.now() - openedAt < 300) return; if (dock.open) closeDock(); else openDock(); });
+let drags = 0; const dragging = (on) => body.classList.toggle('dropping', on), files = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+addEventListener('dragenter', (e) => { if (files(e)) { drags++; dragging(true); } }); addEventListener('dragleave', (e) => { if (files(e) && --drags <= 0) { drags = 0; dragging(false); } });
+addEventListener('dragover', (e) => e.preventDefault()); $('#drop').innerHTML = ICONS.personAdd;
+addEventListener('drop', (e) => { e.preventDefault(); drags = 0; dragging(false); const f = e.dataTransfer.files[0]; if (f && game) addFile(f); });
 
 async function boot() {
-  await loadCharacterList().catch((e) => console.error(e)); // 목록을 못 받아도 맵은 연다
-  const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0], saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
-  await Promise.allSettled([400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name)));
-  game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#place').textContent = n; flash($('#place'), 2600); } });
+  const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first);
+  await Promise.allSettled([loadCharacterList().catch((e) => console.error(e)), ...[400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name))]); // 목록을 못 받아도 맵은 연다
+  game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#say').textContent = n; } });
+  try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1;
   if (import.meta.env.DEV) window.dbg = devTools(game);
-  await work('여는 중', async () => { await openMap(first); if (c) await openCharacter(c); }); if (!c) say('VRM 파일을 화면에 끌어다 놓으면 그 캐릭터로 걸을 수 있어요.');
-  document.body.dataset.ready = game.world ? 'yes' : 'no';
+  const saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
+  await pickMap(first); if (c) await pickCharacter(c); body.dataset.ready = game.world ? 'yes' : 'no';
 }
 /** 개발용: 콘솔이나 자동 점검에서 화면을 원하는 자리로 옮긴다 */
 const devTools = (g) => ({
@@ -58,4 +75,4 @@ const devTools = (g) => ({
   frame: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) g.frame(dt); }, time: (id) => g.sky.set(g.times.find((t) => t.id === id), true),
   go(x, z, yaw = 0, pitch = 0.14, dist = 4.4, y = 1e9) { g.player.pos.set(x, g.world.floorAt(x, z, y), z); g.player.yaw = yaw + Math.PI; g.player.grounded = true; g.view.reset(yaw, g.player.pos, dist); g.view.pitch = pitch; },
 });
-boot().catch((e) => { console.error(e); document.body.dataset.ready = 'no'; $('#start').textContent = '열 수 없어요'; $('#lead').textContent = '브라우저에서 WebGL2를 쓸 수 있는지 확인한 뒤 새로고침해 주세요.'; });
+boot().catch((e) => { console.error(e); body.dataset.ready = 'no'; progress(1); $('#msg').textContent = '이 브라우저에서는 풍경을 그릴 수 없어요.'; $('#msg').classList.add('on'); });

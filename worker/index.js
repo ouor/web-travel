@@ -1,7 +1,8 @@
 // 캐릭터(VRM)를 R2 버킷에서 꺼내 준다. 버킷에 파일을 올리면 사이트 목록에 바로 나타난다.
 //   GET /characters/            목록 [{ file, etag }]
-//   GET /characters/<파일>.vrm   파일
+//   GET /characters/<파일>      .vrm 또는 얼굴 사진 .webp
 
+const FILES = /\.(vrm|webp)$/i; // 캐릭터와 얼굴 사진
 const text = (body, status) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
 export default {
@@ -15,12 +16,12 @@ export default {
     const key = path.slice('/characters/'.length);
     if (!key) {
       const { objects } = await env.CHARACTERS.list({ limit: 200 });
-      return Response.json(objects.filter((o) => /\.vrm$/i.test(o.key)).map((o) => ({ file: o.key, etag: o.etag })), { headers: { 'cache-control': 'no-cache' } });
+      return Response.json(objects.filter((o) => FILES.test(o.key)).map((o) => ({ file: o.key, etag: o.etag })), { headers: { 'cache-control': 'no-cache' } });
     }
-    if (!/\.vrm$/i.test(key)) return text('Not found', 404);
+    if (!FILES.test(key)) return text('Not found', 404);
     const object = request.method === 'HEAD' ? await env.CHARACTERS.head(key) : await env.CHARACTERS.get(key, { onlyIf: request.headers });
     if (!object) return text('Not found', 404);
-    const headers = new Headers({ 'content-type': 'model/gltf-binary', etag: object.httpEtag, 'cache-control': 'private, max-age=86400', 'cross-origin-resource-policy': 'same-origin' });
+    const headers = new Headers({ 'content-type': /\.webp$/i.test(key) ? 'image/webp' : 'model/gltf-binary', etag: object.httpEtag, 'cache-control': 'private, max-age=86400', 'cross-origin-resource-policy': 'same-origin' });
     if (request.method === 'GET' && !object.body) return new Response(null, { status: 304, headers });
     headers.set('content-length', String(object.size));
     return new Response(object.body ?? null, { headers });

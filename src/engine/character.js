@@ -20,8 +20,9 @@ export class Character {
     this.world = world; this.pos.set(x, world.floorAt(x, z, y), z); this.yaw = this.root.rotation.y = yaw; this.speed = this.real = this.vy = 0; this.grounded = true; this.sitting = false; this.waveT = 0; this.footY = [0, 0]; this.vrm?.springBoneManager?.reset();
   }
   async load(url, config = {}, onProgress) {
-    const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
+    const ticket = (this.ticket = (this.ticket ?? 0) + 1), loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
     const gltf = await loader.loadAsync(url, onProgress), vrm = gltf.userData.vrm; if (!vrm) throw new Error('VRM 데이터가 없는 파일입니다.');
+    if (ticket !== this.ticket) { VRMUtils.deepDispose(gltf.scene); return null; } // 그새 다른 캐릭터를 골랐다
     VRMUtils.removeUnnecessaryVertices(gltf.scene); VRMUtils.combineSkeletons(gltf.scene); VRMUtils.rotateVRM0(vrm);
     if (this.vrm) { this.root.remove(this.vrm.scene); VRMUtils.deepDispose(this.vrm.scene); }
     this.config = config; this.k = config.scale ?? 1; vrm.scene.scale.setScalar(this.k); this.hipY = undefined; this.vrm = vrm; this.v0 = vrm.meta?.metaVersion === '0'; this.root.add(vrm.scene);

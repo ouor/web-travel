@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const c = (h) => new THREE.Color(h);
 /**
  * 시간대별 빛. az/el 은 해·달의 방위와 고도(도), si/hi 는 직사광·하늘빛 세기, fd 는 안개 농도,
- * lamp 는 등불 밝기(0~1), snow 는 눈 양(0~1), toon 은 캐릭터 노출이다.
+ * icon 은 화면에 보일 픽토그램(src/ui/icons.js 의 TIME_ICONS), lamp 는 등불 밝기(0~1), snow 는 눈 양(0~1), toon 은 캐릭터 노출이다.
  */
 export const TIMES = {
   day: { label: '한낮', toon: 0.52, az: 215, el: 34, sun: c(0xfff0d8), si: 2.8, hs: c(0xa9c6ee), hg: c(0xdde4ee), hi: 1.35, fog: c(0xbccde0), fd: 0.0052, hi_: c(0x4f86c4), lo: c(0xcfdeeb), glow: c(0xfff2d6), lamp: 0.06, star: 0, exp: 0.95, cloud: 0.62, snow: 0.55, moon: 0 },
@@ -16,7 +16,7 @@ export function resolveTimes(def) {
   const over = def.lighting ?? {};
   return (def.times ?? ['dusk', 'night', 'day']).map((id) => {
     const o = { ...over[id] }, base = TIMES[o.base ?? id]; if (!base) throw new Error(`시간대 '${id}' 의 base 가 없습니다.`);
-    delete o.base; for (const k in o) if (base[k]?.isColor && !o[k].isColor) o[k] = c(o[k]);
+    o.icon ??= o.base ?? id; delete o.base; for (const k in o) if (base[k]?.isColor && !o[k].isColor) o[k] = c(o[k]);
     return { ...base, ...o, id };
   });
 }
