@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lampCap, softenLamps } from './lamplight.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { V3, lerp, clamp, ss, noise } from '../lib/util.js';
 import { makeStool } from './stool.js';
@@ -33,7 +34,7 @@ export class Character {
     this.config = config; this.vrm = vrm; this.v0 = vrm.meta?.metaVersion === '0'; this.root.add(vrm.scene);
     vrm.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     this.hipsNode = vrm.humanoid.getNormalizedBoneNode('hips'); vrm.humanoid.resetNormalizedPose(); this.hipsRest = this.hipsNode.position.clone();
-    this.measure(); if (vrm.lookAt) vrm.lookAt.target = this.look;
+    vrm.scene.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (m.uniforms?.litFactor) softenLamps(m); }); this.measure(); if (vrm.lookAt) vrm.lookAt.target = this.look;
     this.toon = null; this.setGhost(this.ghost, true); return vrm;
   }
   /** 사용자가 정한 크기 배율 */
@@ -179,6 +180,7 @@ export class Character {
   expose(T) {
     if (!this.vrm) return; if (!this.toon) { const s = new Set(); this.vrm.scene.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.uniforms?.litFactor && s.add(m)); }); this.toon = [...s].map((m) => [m, m.uniforms.litFactor.value.clone(), m.uniforms.shadeColorFactor.value.clone()]); }
     const k = T.toon * (this.config.brightness ?? 1), w = Math.max(T.sun.r, T.sun.g, T.sun.b), t = [T.sun.r, T.sun.g, T.sun.b].map((v) => k * Math.pow(v / w, -0.45));
+    lampCap.value = 1.3 / Math.max(k, 0.05); // 노출을 누른 만큼 되돌려, 등불 앞의 밝기가 시간대와 상관없이 같게
     for (const [m, a, b] of this.toon) { m.uniforms.litFactor.value.setRGB(a.r * t[0], a.g * t[1], a.b * t[2]); m.uniforms.shadeColorFactor.value.setRGB(b.r * t[0], b.g * t[1], b.b * t[2]); }
   }
   headPos(o = V3()) { if (!this.vrm) return o.copy(this.pos).setY(this.pos.y + 1.3); return this.vrm.humanoid.getRawBoneNode('head').getWorldPosition(o); }
