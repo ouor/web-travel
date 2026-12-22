@@ -13,18 +13,34 @@ const flash = (el, ms) => { el.classList.add('on'); clearTimeout(el.timer); el.t
 /** 글자는 무언가 실패했을 때만 띄운다 */
 const fail = (t) => { $('#msg').textContent = t; flash($('#msg'), 3600); };
 const progress = (k) => { $('#bar').style.opacity = k < 1 ? 1 : 0; $('#bar i').style.width = `${Math.round(k * 100)}%`; };
-let game, map = null, who = null, wanted = null, opening = false, entered = false, openedAt = 0;
+let game, map = null, who = null, wanted = null, opening = false, entered = false, openedAt = 0, goal = null, eager = false; // goal: 여는 중인 맵, eager: 다 열리면 바로 걷기
 
 // ── 맵: 사진으로 덮고, 다 열리면 풍경으로 바꾼다
 function cover(m) { $('#cover').style.backgroundImage = m.thumb ? `url("${m.thumb}")` : ''; $('#cover').replaceChildren(...[clip(m.preview)].filter(Boolean)); $('h1').textContent = document.title = m.name; body.classList.add('opening'); }
+/** 맵을 연다. 여는 중에 또 고르면 마지막에 고른 것만 연다 */
 async function pickMap(m) {
-  if (opening) return; const before = map; opening = true; $('#start').disabled = true; closeDock(false); cover(m); progress(0);
-  const open = async (x) => { await game.loadMap(x, progress); map = x; };
-  try { await open(m); memory.set('map', m.id); if (before) { const u = new URL(location.href); u.searchParams.set('map', m.id); history.replaceState(null, '', u); } }
-  catch (e) { console.error(e); map = null; fail('이 맵을 열지 못했어요.'); if (before) { cover(before); await open(before).catch((x) => console.error(x)); } }
-  opening = false; progress(1); body.classList.remove('opening'); setTimeout(() => { if (!opening) $('#cover').replaceChildren(); }, 1000); $('#start').disabled = !map;
-  if (map && entered) game.enter();
+  if (m === (goal ?? map)) return; goal = m; closeDock(false); cover(m); mark(m); progress(0); if (opening) return;
+  let good = map, last; opening = true;
+  while (goal) {
+    do { last = goal; if (map && !entered) await new Promise((r) => setTimeout(r, 350)); } while (last !== goal); // 첫 화면에서 빠르게 넘기는 동안에는 기다린다
+    if (last !== map) {
+      map = null; try { await game.loadMap(last, (k) => goal === last && progress(k)); map = last; }
+      catch (e) { console.error(e); if (goal === last) { fail('이 맵을 열지 못했어요.'); eager = false; goal = good === last ? null : good; good = null; if (goal) { cover(goal); mark(goal); } } continue; }
+    }
+    if (goal === last) goal = null;
+  }
+  opening = false; progress(1); body.classList.remove('opening'); setTimeout(() => { if (!opening) $('#cover').replaceChildren(); }, 1000); $('#start').classList.remove('busy'); if (!map) return;
+  memory.set('map', map.id); if (good) { const u = new URL(location.href); u.searchParams.set('map', map.id); history.replaceState(null, '', u); }
+  if (entered) game.enter(); else if (eager) start();
 }
+// ── 첫 화면: 시작 버튼 옆에 모든 맵을 늘어놓는다. 고르면 제목과 배경이 바로 바뀐다
+const places = $('#places'); places.append(...MAPS.map((m) => { const b = document.createElement('button'), i = new Image(); b.type = 'button'; b.setAttribute('aria-label', m.name); i.src = m.thumb ?? ''; i.alt = ''; i.draggable = false; b.append(i); b.onclick = () => pickMap(m); return b; }));
+function mark(m) { [...places.children].forEach((b, i) => { const on = MAPS[i] === m; b.setAttribute('aria-pressed', String(on)); if (on) places.scrollTo({ left: b.offsetLeft - (places.clientWidth - b.offsetWidth) / 2, behavior: map ? 'smooth' : 'auto' }); }); }
+places.addEventListener('wheel', (e) => { places.scrollLeft += e.deltaY; }, { passive: true });
+addEventListener('keydown', (e) => {
+  if (entered || !game || dock.open || e.ctrlKey || e.metaKey || e.altKey) return; const d = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code], n = MAPS.length;
+  if (d) { e.preventDefault(); if (places.contains(document.activeElement)) document.activeElement.blur(); pickMap(MAPS[(MAPS.indexOf(goal ?? map) + d + n) % n]); } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && document.activeElement === body) { e.preventDefault(); start(); }
+});
 /** 자동으로 맞춘 키에 곱하는, 캐릭터마다 따로 기억하는 배율 */
 const sizeOf = (c) => +memory.get(`size:${c.id}`) || 1;
 // ── 캐릭터: 걷는 동안 받고, 다 받으면 바꾼다
@@ -48,7 +64,7 @@ const dock = new Dock($('#dock'), {
 function menuButton() { const open = dock.open; $('#menu').innerHTML = open ? ICONS.close : ICONS.menu; $('#menu').setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴'); $('#menu').setAttribute('aria-expanded', String(open)); body.classList.toggle('docked', open); }
 function openDock() { if (dock.open || opening || !game) return; openedAt = performance.now(); if (entered) game.pause(); $('#times').classList.remove('on'); dock.show(); menuButton(); }
 function closeDock(resume = true) { if (!dock.open) return; dock.hide(); menuButton(); document.activeElement?.blur(); if (resume && entered) game.resume(); }
-function start() { if (opening || !map || entered) return; closeDock(false); entered = true; body.classList.add('walking'); $('#start').blur(); game.enter(); }
+function start() { if (entered) return; if (opening || !map) { if (goal || !game) { eager = true; $('#start').classList.add('busy'); } return; } eager = false; closeDock(false); entered = true; body.classList.add('walking'); $('#start').blur(); game.enter(); }
 function toggleView() { game.view.toggle(); memory.set('first', game.view.first ? 1 : 0); }
 function showTimes(n) {
   const now = game.times[n]; if (!now) return; game.setTime(now);
@@ -66,7 +82,7 @@ addEventListener('dragover', (e) => e.preventDefault()); $('#drop').innerHTML = 
 addEventListener('drop', (e) => { e.preventDefault(); drags = 0; dragging(false); const f = e.dataTransfer.files[0]; if (f && game) addFile(f); });
 
 async function boot() {
-  const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first);
+  const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first); mark(first);
   await Promise.allSettled([loadCharacterList().catch((e) => console.error(e)), ...[400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name))]); // 목록을 못 받아도 맵은 연다
   game = new Game($('#view'), { touch, onAction: (a, n) => actions[a](n), onPlace: (n) => { $('#say').textContent = n; } });
   try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1'); if (memory.get('first') === '1') game.view.toggle();
