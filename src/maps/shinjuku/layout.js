@@ -64,6 +64,8 @@ export function solids(world) {
     cam: split((x, z, hx, hz, y0, y1) => world.camBox(x, 0, z, hx, hz, 0, y0, y1)),
     /** world.addCyl 은 아래층까지 막으므로 바닥 높이가 있는 원기둥을 따로 만든다 */
     pole(x, z, r, y0, y1, thin = r < 0.3) { world.register({ top: y1, bottom: y0, thin, inside: (a, b, p) => Math.hypot(a - x, b - z) < r + p, push(q, k) { const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1e-4; if (d < r + k) { q.x = x + (dx / d) * (r + k); q.z = z + (dz / d) * (r + k); } } }, x, z, r + 0.4); },
+    /** 보이지 않는 막이. 사람만 막고 카메라는 지나간다. 날아서 넘어가지 못할 만큼 높게 쓴다 */
+    veil: split((x, z, hx, hz, y0, y1) => world.register({ top: y1, bottom: y0, thin: true, inside: (a, b, p) => Math.abs(a - x) < hx + p && Math.abs(b - z) < hz + p, push(q, k) { const dx = q.x - x, dz = q.z - z, ox = hx + k - Math.abs(dx), oz = hz + k - Math.abs(dz); if (ox <= 0 || oz <= 0) return; if (ox < oz) q.x = x + Math.sign(dx || 1) * (hx + k); else q.z = z + Math.sign(dz || 1) * (hz + k); } }, x, z, Math.hypot(hx, hz) + 0.4)),
     /** 켜고 끌 수 있는 상자(문·전동차). on() 이 거짓이면 없는 것과 같다 */
     gate(x0, x1, z0, z1, y0, y1, on, cam = false) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
@@ -102,14 +104,15 @@ export function buildSolids(world) {
   for (const k of ['bakery', 'mart', 'soba']) ring(SHOPS[k], h0, h1, [door('s', SHOPS[k])]); for (const k of ['flower', 'ekiben']) ring(SHOPS[k], h0, h1, [door('n', SHOPS[k])]);
   S.block(OFFICE.x0, OFFICE.x1, OFFICE.z0, OFFICE.z1, h0, h1);
   // 지상 광장 둘레와 승강장 끝
-  S.block(-136.6, -136, -15, 15, -1, 12); S.block(-136, -94, -14.6, -14, -1, 1.5); S.block(-136, -94, 14, 14.6, -1, 12); S.block(-94, -93.4, -15, 15, -1, 12);
+  S.block(-136.6, -136, -15, 15, -1, 12); S.block(-136, -94, -14.6, -14, -1, 1.5); S.veil(-136, -94, -14.6, -14, 1.5, 12); S.block(-136, -94, 14, 14.6, -1, 12); S.block(-94, -93.4, -15, 15, -1, 12);
   for (const s of [-1, 1]) { S.block(s > 0 ? 49.7 : -50.3, s > 0 ? 50.3 : -49.7, -5, 5, Y.plat - 1.5, Y.platTop); S.cam(-50, 50, s > 0 ? 8.7 : -9.3, s > 0 ? 9.3 : -8.7, Y.bed, Y.platTop); }
   // 계단실: 난간벽은 위층 바닥보다 1.4m 높아서 뛰어넘을 수 없다
   for (const f of FLIGHTS) {
     const { hole: h, dir, top } = f, bot = top - DROP;
     for (const z of [h.z0, h.z1]) S.block(h.x0, h.x1, z - 0.08, z + 0.08, bot - 0.5, top + 1.4);
-    const back = f.x; S.block(back - (dir > 0 ? 0 : 0.1), back + (dir > 0 ? 0.1 : 0), h.z0, h.z1, bot - 0.5, top - 0.5);
+    const back = f.x; S.block(back - (dir > 0 ? 0 : 0.1), back + (dir > 0 ? 0.1 : 0), h.z0, h.z1, bot - 0.5, top - 0.02);
     const far = f.x + dir * RUN; S.block(far - 0.06, far + 0.06, h.z0, h.z1, top - 0.3, top + 1.4); // 구멍 맞은편 끝(위층에서만 막힌다)
+    S.veil(Math.min(far, far + dir * 0.6), Math.max(far, far + dir * 0.6), h.z0 - 1, h.z1 + 1, (top === Y.street ? Y.hallTop : Y.platTop) + 0.15, top - 0.3); // 아래층 천장 위로 날아 들어가지 못하게
     const rails = [f.stair[1], (f.esc[0].z + f.esc[1].z) / 2, h.z1 - 0.12];
     rails.forEach((z, i) => { for (let u = -0.3; u < RUN + 0.3; u += 0.6) { const a = f.x + dir * u, b = a + dir * 0.6, y = top - escDrop(u + 0.3); S.block(Math.min(a, b), Math.max(a, b), z - (i ? 0.16 : 0.1), z + 0.16, y - 1, y + 1.35); } });
   }

@@ -21,7 +21,8 @@ function overStairs(camera, p) {
 const hm = (t) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`;
 
 export default {
-  height: () => Y.bed, snow: 0, seed: 17,
+  height: () => Y.bed, ceiling: 22, snow: 0, // 날 수 있는 높이는 선로 바닥에서 잰다. 광장에서 8.8m 위까지
+  seed: 17,
   bound: { x: -42, z: 0, rx: 98, rz: 26, rect: true },
   spawn: { x: -57.5, z: 1.7, y: Y.hall, yaw: Math.PI / 2 },
   title: { from: [-61.5, -4.15, 3.2], to: [-46, -4.55, -3.4] },
