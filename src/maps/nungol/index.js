@@ -25,7 +25,7 @@ export default {
     for (const [i, h] of HOUSES.entries()) { await step(0.15 + i * 0.05); buildHouse(world, h); }
     await step(0.66); const perches = props(world);
     await step(0.8); nature(world);
-    dog(world, { x: 8.7, z: 10.9 }); magpies(world, [...perches, V3(-15, height(-15, -1.9) + 1.98, -1.9), V3(22.5, 0, -14.8)]);
+    dog(world, { x: 8.7, z: 10.9 }); magpies(world, [...perches, V3(-15, height(-15, -1.9) + 1.98, -1.9), V3(22.5, height(21, -22) + 1.4, -14.8)]);
     world.seed(12); roadFootprints(world); houseFootprints(world, HOUSES);
   },
 };
@@ -45,7 +45,7 @@ function props(world) {
   P.truck(world, { x: 25.6, z: 28.6, rot: 0.2, plate: '눈골 81' });
   P.greenhouse(world, { x: 35, z: 76.4, seed: 1 }); P.greenhouse(world, { x: 35, z: 84, seed: 2 });
   P.campfire(world, { x: 7.5, z: 7.5 }); P.woodpile(world, { x: 4.9, z: 10.4, rot: 0.4 });
-  for (const [x, z, scale, rot] of [[17.5, 9.2, 1, -2.4], [18.6, 10.2, 0.68, -2.7], [-24.5, -4.5, 0.85, 0.3], [30.3, 1.5, 0.8, -1.2]]) P.snowman(world, { x, z, scale, rot });
+  for (const [x, z, scale, rot] of [[17.5, 9.2, 1, -2.4], [18.6, 10.2, 0.68, -2.7], [-26.2, -3.6, 0.85, 0.3], [30.3, 1.5, 0.8, -1.2]]) P.snowman(world, { x, z, scale, rot });
   P.well(world, { x: -8.6, z: -4.4 });
   return perches.slice(1, 6);
 }
@@ -63,6 +63,6 @@ function nature(world) {
   for (const [x, z, variant, scale] of [[-7.5, -81, 0, 1.1], [7, -88, 1, 1.2], [-4, -91, 2, 1.25], [9.5, -78, 0, 0.9], [-12, -60, 1, 1], [16, -36, 2, 0.95], [-46, -30, 1, 1.1], [1, 51, 2, 0.95]]) woods.add('pine', x, z, { variant, scale });
   woods.build();
   guardianTree(world, { x: 13, z: 14 });
-  persimmons(world, [[-13.3, -4.5, 5], [-43, -20.5, 6], [27, -16.3, 7], [-27.6, 22, 8], [15.3, -52.2, 9]]);
+  persimmons(world, [[-15.8, -6.2, 5], [-43, -20.5, 6], [23, -17, 7], [-27.6, 22, 8], [15.3, -52.2, 9]]);
   cover.banks({ path: STREAM, y: WATER_Y, clear: (p) => Math.abs(p.x - 7) <= 4 }); cover.field({ area: [-72, 72, -92, 92], count: 260, where: (x, z) => free(x, z, 0.6) }); cover.stubble(PADDIES); cover.build();
 }
