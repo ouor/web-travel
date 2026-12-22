@@ -7,7 +7,8 @@ import { half, LAND, land, ROOMS, roomAt } from './layout.js';
 export const S = {
   uLamp: { value: 1 }, uWet: { value: 1 }, uLM: { value: null }, uSh: { value: null }, uMapR: { value: new THREE.Vector4() }, uEng: { value: 0 }, uLoom: { value: 0 },
   uGlowC: { value: new THREE.Color() }, uFogC: { value: new THREE.Color() }, uFogD: { value: 0 }, uSi: { value: 1 }, uMoon: { value: 0 }, uHemi: { value: new THREE.Color() }, uFire: { value: 1 }, uCloud: { value: 0.6 },
-  uRefl: { value: null }, uReflZ: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflI: { value: new THREE.Matrix4() }, uPlane: { value: 0 },
+  uRefl: { value: null }, uReflZ: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflI: { value: new THREE.Matrix4() },
+  uWat: { value: null }, uWatZ: { value: null }, uWatM: { value: new THREE.Matrix4() }, uWatI: { value: new THREE.Matrix4() },
   uRoom: { value: ROOMS.map((r) => new THREE.Vector4(r.x0, r.z0, r.x1, r.z1)) }, uRoomY: { value: ROOMS.map((r) => r.y1) },
 };
 const NR = ROOMS.length;
@@ -97,12 +98,13 @@ else if(k<17.5){float n=n3(vWP*5.)*.6+n3(vWP*23.)*.4;c*=.75+.5*n;c=mix(c,vec3(.1
 else{float t=smoothstep(.4,1.2,w.x*vK.z);c*=mix(.74+.3*cx(fract(q.x*vK.z),.2,.8,w.x*vK.z),.95,t);rgh=.8;}
 diffuseColor.rgb=c;`;
 const GROUND = /* glsl */`
-uniform sampler2D uRefl,uReflZ;uniform mat4 uReflM,uReflI;uniform float uPlane;
+uniform sampler2D uRefl,uReflZ;uniform mat4 uReflM,uReflI;
 /** 비친 시선이 닿는 자리를 거울 화면의 깊이로 찾아간다. 화면 좌표가 아니라 세상 좌표로 읽으므로 고개를 돌려도 비친 것이 제자리에 있다 */
-vec4 mirrorAt(vec3 P,vec3 R,float lod){float t=14.,er=0.;vec2 u=vec2(.5);for(int i=0;i<6;i++){vec4 q=uReflM*vec4(P+R*t,1.);u=q.xy/q.w;if(q.w<=0.)return vec4(0.);float d=texture2DLodEXT(uReflZ,clamp(u,.002,.998),0.).r;vec4 Q=uReflI*vec4(u*2.-1.,d*2.-1.,1.);vec3 q3=Q.xyz/Q.w-P;er=length(q3-R*t)/(t+.5);t=mix(t,clamp(dot(q3,R),.2,420.),.9);}
- // 찾지 못한 자리는 뭉개서 찢긴 자국을 숨긴다
- lod=mix(lod,5.,smoothstep(.06,.3,er));
- vec4 c=texture2DLodEXT(uRefl,clamp(u,.002,.998),lod);vec2 e=smoothstep(vec2(.0),vec2(.05),u)*smoothstep(vec2(1.),vec2(.95),u);c.a=min(c.a,1.)*e.x*e.y;return vec4(min(c.rgb,vec3(5.)),c.a);}
+vec4 mirrorFind(vec3 P,vec3 R){float t=14.,er=0.;vec2 u=vec2(.5);for(int i=0;i<6;i++){vec4 q=uReflM*vec4(P+R*t,1.);u=q.xy/q.w;if(q.w<=0.)return vec4(0.);float d=texture2DLodEXT(uReflZ,clamp(u,.002,.998),0.).r;vec4 Q=uReflI*vec4(u*2.-1.,d*2.-1.,1.);vec3 q3=Q.xyz/Q.w-P;er=length(q3-R*t)/(t+.5);t=mix(t,clamp(dot(q3,R),.2,420.),.9);}
+ // 찾지 못한 자리는 z 만큼 뭉개서 찢긴 자국을 숨긴다
+ return vec4(u,smoothstep(.06,.3,er),1.);}
+vec4 mirrorTap(vec2 u,float lod){vec4 c=texture2DLodEXT(uRefl,clamp(u,.002,.998),lod);vec2 e=smoothstep(vec2(.0),vec2(.05),u)*smoothstep(vec2(1.),vec2(.95),u);float a=min(c.a,1.)*e.x*e.y;return vec4(min(c.rgb,vec3(5.))*a,a);}
+vec4 mirrorAt(vec3 P,vec3 R,float lod){vec4 u=mirrorFind(P,R);vec4 c=mirrorTap(u.xy,mix(lod,5.,u.z))*u.w;return vec4(c.rgb/max(c.a,1e-3),c.a);}
 `;
 const FLOOR = /* glsl */`
 vec2 p=vWP.xz,q=vK.y>.5?p.yx:p,w=fwidth(q);float ds=distance(cameraPosition,vWP),k=vK.x;vec3 c=diffuseColor.rgb;float mac=fbm2(p*.19),low=fbm2(p*.31+11.);
@@ -110,7 +112,7 @@ float dirt=smoothstep(.35,.7,vK.z+.5*(fbm2(p*.8)-.5));vec4 s=settCol(q,w,c);vec3
 float pud=smoothstep(.565,.62,low+.05*(n2(p*2.1)-.5)-.25*dirt)*uWet*step(.9,gN.y),mud=smoothstep(.48,.74,mac+.14*n2(p*3.));
 c=mix(s.rgb*(.8+.35*mac),ea,mud*.3);c=mix(c,ea,dirt);bump+=(vec3(1.,0.,0.)*(vK.y>.5?gSett.y:gSett.x)+vec3(0.,0.,1.)*(vK.y>.5?gSett.x:gSett.y))*.62*(1.-dirt)*(1.-pud*.94);
 float wt=uWet*(.55+.45*smoothstep(.3,.6,low));c*=1.-wt*.45;c=mix(c,c*.5+vec3(.006,.005,.004),pud);diffuseColor.rgb=c;
-float film=wt*s.a*(1.-dirt);rgh=mix(mix(.92,.36,film),.12,pud);rgh+=smoothstep(12.,70.,ds)*.14*(1.-pud);
+float film=wt*s.a*(1.-dirt);rgh=mix(mix(.92,.36,film),.12,pud);rgh+=smoothstep(12.,60.,ds)*mix(.32,.22,pud);
 {float nv=max(dot(gV,normalize(gN+bump*.4)),0.),fr=.03+.97*pow(1.-nv,5.);vec3 N=normalize(gN+bump*.18*(1.-pud)+vec3(n2(p*5.+uTime*.3)-.5,0.,n2(p*5.+7.-uTime*.3)-.5)*.012*pud),R=reflect(-gV,N);R.y=max(R.y,.01);
  float kf=fr*(pud*.92+film*.34)*mix(.3,1.,smoothstep(.984,.9995,gN.y));if(kf>.004&&gIn<.5){vec4 m=mirrorAt(vWP,normalize(R),mix(3.6,.6,pud));add+=mix(skyBase(normalize(R))*.8*mix(.12,1.,lm(vWP.xz).a),m.rgb,m.a)*kf;diffuseColor.rgb*=1.-kf;}}
 `;
@@ -170,14 +172,17 @@ export const signMat = (tex) => patch('sign', SIGN, SIGNB, { uSign: { value: tex
 
 // ── 물
 /** 운하. 탁한 물에 공장과 하늘이 비치고 검댕이 떠다닌다 */
-export const waterMat = () => new THREE.ShaderMaterial({ uniforms: airUniforms(), vertexShader: 'varying vec3 vWP;varying vec2 vF;attribute vec2 aF;void main(){vF=aF;vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `varying vec3 vWP;varying vec2 vF;${AIR}${GROUND}
-float wv(vec2 p,float n){float a=n2(p*vec2(.5,.9)+vec2(uTime*.16,uTime*.05))*.62+n2(p*vec2(1.6,2.3)-vec2(uTime*.22,-uTime*.12))*.26;return a+n*n2(p*vec2(5.,6.5)+vec2(uTime*.6,uTime*.4))*.09;}
-void main(){vec3 V=normalize(cameraPosition-vWP);float d=distance(cameraPosition,vWP),nr=1.-smoothstep(10.,45.,d),e=.05+d*.0015;vec2 p=vWP.xz;float h=wv(p,nr);vec2 g=vec2(wv(p+vec2(e,0.),nr)-h,wv(p+vec2(0.,e),nr)-h)/e;
- float fo=vF.x;g+=fo*(vec2(n2(p*4.+uTime*2.),n2(p*4.+9.-uTime*2.2))-.5)*3.;vec3 N=normalize(vec3(-g.x*.05,1.,-g.y*.05)),R=reflect(-V,N);R.y=max(abs(R.y),.004);R=normalize(R);
- float fr=.035+.965*pow(1.-max(dot(V,N),0.),4.4);vec4 m=mirrorAt(vWP,R,.8+smoothstep(20.,90.,d));vec3 r=mix(skyBase(R),m.rgb,m.a);
+export const waterMat = () => new THREE.ShaderMaterial({ uniforms: airUniforms(), vertexShader: 'varying vec3 vWP;varying vec2 vF;attribute vec2 aF;void main(){vF=aF;vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `varying vec3 vWP;varying vec2 vF;${AIR}${GROUND.replaceAll('uRefl', 'uWat')}
+/** 결 하나의 기울기. 픽셀보다 잘면 그리지 않고 잃은 만큼을 z 에 모은다. 멀리서 결이 낱낱의 흰 점으로 튀지 않고 번진 윤슬이 된다 */
+void oct(inout vec3 g,vec2 p,vec2 f,float a,vec2 v,float px){float k=1.-smoothstep(.16,.5,px*max(f.x,f.y));g.z+=(1.-k*k)*a*a*.34;if(k<.01)return;vec2 q=p*f+v*uTime;float e=.12,h=n2(q);g.xy+=k*a*vec2(n2(q+vec2(e,0.))-h,n2(q+vec2(0.,e))-h)/e;}
+void main(){vec3 V=normalize(cameraPosition-vWP);float d=distance(cameraPosition,vWP);vec2 p=vWP.xz;float px=max(length(dFdx(p)),length(dFdy(p))),ruf=mix(.3,1.15,smoothstep(.36,.66,fbm2(p*vec2(.05,.13)+uTime*.012))),fo=vF.x;
+ vec3 g=vec3(0.);oct(g,p,vec2(.33,.62),.016,vec2(.1,.03),px);oct(g,p,vec2(1.1,1.7),.03*ruf,vec2(-.2,.13),px);oct(g,p,vec2(3.3,4.3),.034*ruf,vec2(.5,-.36),px);oct(g,p,vec2(8.1,9.7),.03*ruf,vec2(-1.1,.9),px);oct(g,p,vec2(4.,4.6),.2*fo,vec2(1.9,-2.1),px);
+ vec3 N=normalize(vec3(-g.x,1.,-g.y)),R=reflect(-V,N);R.y=max(abs(R.y),.004);R=normalize(R);
+ // 비친 모습은 잃은 결만큼 위아래로 번진다. 자리는 한 번만 찾고 그 둘레를 세로로 훑는다
+ float sg=sqrt(g.z),fr=.03+.97*pow(1.-max(dot(V,N),0.),3.7);vec4 u=mirrorFind(vWP,R);vec4 m=vec4(0.);float ld=mix(.5+smoothstep(12.,80.,d)*.9+min(sg*14.,1.),4.5,u.z);for(int i=-2;i<=2;i++){float o=float(i);m+=mirrorTap(u.xy+vec2(0.,o*(.0025+sg*.55)),ld)*(3.-abs(o))/9.;}m*=u.w;vec3 r=mix(skyBase(R),m.rgb/max(m.a,1e-3),m.a);
  vec4 L=lm(p);vec3 deep=vec3(.034,.031,.019)*(uHemi*.9*L.a+uSunCol*uSi*.16*sunAt(vWP)+L.rgb*uLamp*.5);
- float sc=smoothstep(.6,.74,fbm2(p*vec2(.22,.5)+vec2(uTime*.012,0.))+.16*(n2(p*3.)-.5));fr*=1.-sc*.35;vec3 c=mix(deep*(1.+sc*1.5),r,fr);
- c+=uSunCol*uSi*pow(max(dot(normalize(R+(vec3(h12(floor(p*30.)),.5,h12(floor(p*30.)+4.))-.5)*.02),uSunDir),0.),420.)*1.6*sunAt(vWP);
+ float sc=smoothstep(.64,.78,fbm2(p*vec2(.22,.5)+vec2(uTime*.012,0.))+.16*(n2(p*3.)-.5));fr*=1.-sc*.35;vec3 c=mix(deep*(1.+sc*1.5),r,fr);
+ {vec3 H=normalize(V+uSunDir);vec2 q=-H.xz/H.y-g.xy;float v=.0005+g.z;c+=uSunCol*uSi*exp(-dot(q,q)/(2.*v))*(.05+.95*pow(1.-max(dot(V,H),0.),5.))*.75*sqrt(.0005/v+.12)*(1.-sc*.6)*sunAt(vWP);}
  float f2=smoothstep(.35,.8,fo*(.6+.8*n2(p*6.+vec2(uTime*1.5,-uTime))));c=mix(c,(uHemi*.32*L.a+uSunCol*uSi*.1*sunAt(vWP)+L.rgb*uLamp*.4)*.8,f2*.75);
  gl_FragColor=vec4(fogged(c,vWP),1.);}` });
 
