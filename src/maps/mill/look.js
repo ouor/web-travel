@@ -110,13 +110,25 @@ vec4 mirrorFind(vec3 P,vec3 R){float t=14.,er=0.;vec2 u=vec2(.5);for(int i=0;i<6
 vec4 mirrorTap(vec2 u,float lod){vec4 c=texture2DLodEXT(uRefl,clamp(u,.002,.998),lod);vec2 e=smoothstep(vec2(.0),vec2(.05),u)*smoothstep(vec2(1.),vec2(.95),u);float a=min(c.a,1.)*e.x*e.y;return vec4(min(c.rgb,vec3(5.))*a,a);}
 vec4 mirrorAt(vec3 P,vec3 R,float lod){vec4 u=mirrorFind(P,R);vec4 c=mirrorTap(u.xy,mix(lod,5.,u.z))*u.w;return vec4(c.rgb/max(c.a,1e-3),c.a);}
 `;
+const FLOORH = /* glsl */`
+/** 수레가 다닌 길에 팬 바퀴 자국의 깊이. 길마다 조금씩 구불거린다 */
+float rut1(float o,float along,float a,float b){o+=(fbm2(vec2(along*.07,b))-.5)*2.2;float m=smoothstep(a-3.,a+3.,along)*(1.-smoothstep(b-3.,b+3.,along)),q=abs(abs(o)-.74),e=abs(abs(o-.55)-.74);return m*(smoothstep(.17,.03,q)+.55*smoothstep(.13,.03,e)*smoothstep(.45,.6,n2(vec2(along*.3,a))));}
+float ruts(vec2 p){float r=0.;if(p.y<-24.)r=max(rut1(p.y+57.5,p.x,1.,76.),rut1(p.x-42.,p.y,-57.,-24.));if(p.x<-92.)r=max(r,rut1(p.x+98.5,p.y,12.,104.));if(p.x>68.)r=max(r,rut1(p.x-73.2,p.y,14.,104.));return r;}
+/** 흙의 높낮이. 굵은 자갈과 잔 재 */
+float dirtH(vec2 p){vec2 c=p*5.5,i=floor(c);float h=h12(i),st=step(.72,h)*smoothstep(.42,.1,length(fract(c)-.3-.4*vec2(h12(i+3.),h12(i+7.)))/(.5+.6*h));return st*.5+n2(p*13.)*.3+n2(p*41.)*.16-ruts(p)*.75;}
+`;
 const FLOOR = /* glsl */`
 vec2 p=vWP.xz,q=vK.y>.5?p.yx:p,w=fwidth(q);float ds=distance(cameraPosition,vWP),k=vK.x;vec3 c=diffuseColor.rgb;float mac=fbm2(p*.19),low=fbm2(p*.31+11.);
-float dirt=smoothstep(.35,.7,vK.z+.5*(fbm2(p*.8)-.5));vec4 s=settCol(q,w,c);vec3 ea=vec3(.05,.042,.034)*(.6+.8*fbm2(p*1.6))*(.8+.4*n2(p*17.));ea=mix(ea,vec3(.045,.055,.02)*(.5+n2(p*9.)),smoothstep(.55,.8,fbm2(p*.23+3.))*smoothstep(.6,1.,vK.z)); 
-float pud=smoothstep(.565,.62,low+.05*(n2(p*2.1)-.5)-.25*dirt)*uWet*step(.9,gN.y),mud=smoothstep(.48,.74,mac+.14*n2(p*3.));
+float dirt=smoothstep(.35,.7,vK.z+.6*(fbm2(p*.8)-.5)+.25*(n2(p*3.1)-.5));vec4 s=settCol(q,w,c);vec3 ea=vec3(.05);
+float ru=0.,ct=smoothstep(2.,-14.,p.y),fine=1.-smoothstep(.02,.09,max(w.x,w.y));
+if(dirt>.02){ru=ruts(p);float co=smoothstep(.5,.72,fbm2(p*.16+21.)+.12*(n2(p*7.)-.5)),as=smoothstep(.52,.7,fbm2(p*.27+5.)),h=dirtH(p);vec2 E=vec2(.025,0.);
+ vec3 e0=mix(vec3(.15,.12,.086),vec3(.14,.127,.112),ct)*(.6+.75*fbm2(p*1.6))*(.72+.5*mix(.5,n2(p*17.),fine));e0=mix(e0,vec3(.225,.205,.183)*(.7+.5*n2(p*11.)),as*(.25+.35*ct));e0=mix(e0,vec3(.02,.02,.022)*(.7+1.2*step(.8,n2(p*29.))*fine),co*(.25+.4*ct));e0*=.72+.62*mix(.4,h,fine);
+ float gr=smoothstep(.52,.72,fbm2(p*.23+3.)+.1*(n2(p*8.)-.5))*(1.-ru);ea=mix(e0,vec3(.062,.074,.026)*(.45+.95*mix(.5,n2(p*vec2(19.,27.)),fine)),gr*mix(.85,.4,ct));ea*=1.-.45*ru;
+ bump+=vec3(h-dirtH(p+E.xy),0.,h-dirtH(p+E.yx))*7.*dirt*fine*vec3(1.);}
+float pud=smoothstep(.565,.62,low+.05*(n2(p*2.1)-.5)-(.09-.13*ru)*dirt)*uWet*step(.9,gN.y),mud=smoothstep(.48,.74,mac+.14*n2(p*3.));bump*=1.-.97*smoothstep(0.,.5,pud);
 c=mix(s.rgb*(.8+.35*mac),ea,mud*.3);c=mix(c,ea,dirt);bump+=(vec3(1.,0.,0.)*(vK.y>.5?gSett.y:gSett.x)+vec3(0.,0.,1.)*(vK.y>.5?gSett.x:gSett.y))*.62*(1.-dirt)*(1.-pud*.94);
 float wt=uWet*(.55+.45*smoothstep(.3,.6,low));c*=1.-wt*.3;c=mix(c,c*.5+vec3(.006,.005,.004),pud);diffuseColor.rgb=c;
-float film=wt*s.a*(1.-dirt);rgh=mix(mix(.92,.36,film),.12,pud);rgh+=smoothstep(12.,60.,ds)*mix(.32,.22,pud);
+float film=wt*mix(s.a,.06+.3*ru,dirt);rgh=mix(mix(.92,.36,film),.12,pud);rgh+=smoothstep(12.,60.,ds)*mix(.32,.22,pud);
 {float nv=max(dot(gV,normalize(gN+bump*.4)),0.),fr=.03+.97*pow(1.-nv,5.);vec3 N=normalize(gN+bump*.18*(1.-pud)+vec3(n2(p*5.+uTime*.3)-.5,0.,n2(p*5.+7.-uTime*.3)-.5)*.012*pud),R=reflect(-gV,N);R.y=max(R.y,.01);
  float kf=fr*(pud*.92+film*.34)*mix(.3,1.,smoothstep(.984,.9995,gN.y));if(kf>.004&&gIn<.5){vec4 m=mirrorAt(vWP,normalize(R),mix(3.6,.6,pud));add+=mix(skyBase(normalize(R))*.8*mix(.12,1.,lm(vWP.xz).a),m.rgb,m.a)*kf;diffuseColor.rgb*=1.-kf;}}
 `;
@@ -171,7 +183,7 @@ function patch(key, head, body, extra = {}, o = {}) {
   m.customProgramCacheKey = () => `mill-${key}`; return m;
 }
 export const townMat = () => patch('town', PANE, TOWN);
-export const groundMat = () => patch('ground', GROUND, FLOOR);
+export const groundMat = () => patch('ground', GROUND + FLOORH, FLOOR);
 export const signMat = (tex) => patch('sign', SIGN, SIGNB, { uSign: { value: tex } }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 // ── 물

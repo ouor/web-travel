@@ -46,9 +46,9 @@ export class Site {
     const { scene } = this.world, { town, sign } = this.mats, mesh = (g, mt, cast, grp) => { const o = new THREE.Mesh(g, mt); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; if (!grp) o.layers.enable(1); (grp ? (this.rooms[grp] ??= this.group(grp)) : scene).add(o); return o; };
     for (const { g, s, grp } of this.zones.values()) { if (g.n) mesh(g.geometry(), town, true, grp); if (s.n) mesh(s.geometry(), sign, false, grp); }
     const col = new THREE.Color();
-    for (const { geo, list, grp, cast = true, cell = 1e9 } of this.inst) {
+    for (const { geo, list, grp, cast = true, cell = 1e9, mirror = true } of this.inst) {
       const by = new Map(); list.forEach((q) => { const e = q[0].elements, k = `${Math.floor(e[12] / cell)}|${Math.floor(e[14] / cell)}`; if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
-      for (const l of by.values()) { const o = new THREE.InstancedMesh(geo, town, l.length); l.forEach(([q, c], i) => { o.setMatrixAt(i, q); o.setColorAt(i, col.set(c ?? 0xffffff)); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); if (!grp) o.layers.enable(1); (grp ? (this.rooms[grp] ??= this.group(grp)) : scene).add(o); }
+      for (const l of by.values()) { const o = new THREE.InstancedMesh(geo, town, l.length); l.forEach(([q, c], i) => { o.setMatrixAt(i, q); o.setColorAt(i, col.set(c ?? 0xffffff)); }); o.castShadow = cast; o.receiveShadow = true; o.computeBoundingSphere(); if (!grp && mirror) o.layers.enable(1); (grp ? (this.rooms[grp] ??= this.group(grp)) : scene).add(o); }
     }
   }
   group(n) { const g = new THREE.Group(); g.name = n; this.world.scene.add(g); return g; }
