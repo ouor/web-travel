@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { V3, clamp } from '../../lib/util.js';
 import { SKY, patched } from './look.js';
-import { MUD, NX, NZ, POOLS, XS, ZS, height, heights, poolPoint } from './layout.js';
+import { MUD, NX, NZ, POOLS, XS, ZS, height, heights, poolPoint, poolQ } from './layout.js';
 
 /** 온천 수면을 모두 한 메시로. aW = (깊이, 물가 비율, 온천 번호, 무지개 정도) */
 function poolGeo() {
@@ -36,6 +36,8 @@ void main(){float dep=vW.x,q=vW.y;if(dep<-.02)discard;vec2 P=w.xz;float dist=dis
 function mirror(world, uni, hide) {
   const WIDE = 1.14, rt = world.own(new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType })), cam = new THREE.PerspectiveCamera(), up = V3(), look = V3(), eye = V3(), pl = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), size = new THREE.Vector2(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(); let id = -1, fade = 0, last = 0; uni.uRef.value = rt.texture;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); const probe = new THREE.Mesh(g, world.own(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))); probe.frustumCulled = false; probe.renderOrder = -100; world.scene.add(probe); hide.push(probe);
+  /** 캐릭터가 이 온천에 비치는지: 발·허리·머리에서 눈까지 튕기는 자리가 물 위인지 본다 */
+  const shown = (p, at) => { for (let h = 0; h < 2; h += 0.22) { const a = Math.max(0, at.y - p.y) + h, k = a / (a + eye.y - p.y); if (poolQ(p, at.x + (eye.x - at.x) * k, at.z + (eye.z - at.z) * k) < 1 + 0.5 / p.rz) return true; } return false; };
   probe.onBeforeRender = (gl, scene, camera) => {
     eye.setFromMatrixPosition(camera.matrixWorld); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let best = -1, bd = 26;
     POOLS.forEach((p, i) => { if (eye.y < p.y + 0.05) return; const d = Math.max(0, Math.hypot(eye.x - p.x, eye.z - p.z) - p.R) + (eye.y - p.y) * 0.35 - (i === id ? 1.5 : 0) - Math.min(p.R, 10) * 0.5; if (d < bd && fr.intersectsSphere(ball.set(V3(p.x, p.y, p.z), p.R))) { bd = d; best = i; } });
@@ -44,7 +46,7 @@ function mirror(world, uni, hide) {
     look.set(0, 0, -1).transformDirection(camera.matrixWorld); up.set(0, 1, 0).transformDirection(camera.matrixWorld); cam.position.set(eye.x, 2 * y - eye.y, eye.z); look.y *= -1; cam.up.set(-up.x, up.y, -up.z); cam.lookAt(look.add(cam.position)); cam.near = camera.near; cam.far = camera.far; cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrix.elements[0] /= WIDE; cam.projectionMatrix.elements[5] /= WIDE; // 조금 넓게 찍어 물결로 흔들린 자리가 끝을 벗어나지 않게 한다
     uni.uRefM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
     pl.setFromNormalAndCoplanarPoint(V3(0, 1, 0), V3(0, y - 0.02, 0)).applyMatrix4(cam.matrixWorldInverse); clip.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const E = cam.projectionMatrix.elements; q.set((Math.sign(clip.x) + E[8]) / E[0], (Math.sign(clip.y) + E[9]) / E[5], -1, (1 + E[10]) / E[14]); clip.multiplyScalar(2 / clip.dot(q)); E[2] = clip.x; E[6] = clip.y; E[10] = clip.z + 1; E[14] = clip.w; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); // 수면 아래를 잘라 내는 비스듬한 근평면
-    const old = gl.getRenderTarget(), need = gl.shadowMap.needsUpdate, auto = scene.matrixWorldAutoUpdate, seen = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); hide.low?.forEach((q) => { q[0].geometry = q[2]; }); gl.shadowMap.needsUpdate = false; scene.matrixWorldAutoUpdate = false; gl.setRenderTarget(rt); gl.state.buffers.depth.setMask(true); gl.clear(); gl.render(scene, cam); gl.setRenderTarget(old); hide.forEach((o, i) => { o.visible = seen[i]; }); hide.low?.forEach((q) => { q[0].geometry = q[1]; }); gl.shadowMap.needsUpdate = need; scene.matrixWorldAutoUpdate = auto;
+    const old = gl.getRenderTarget(), need = gl.shadowMap.needsUpdate, auto = scene.matrixWorldAutoUpdate, seen = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); hide.low.forEach((q) => { q[0].geometry = q[2]; }); const me = hide.me, seenMe = me?.visible; if (me && !shown(POOLS[id], me.position)) me.visible = false; gl.shadowMap.needsUpdate = false; scene.matrixWorldAutoUpdate = false; gl.setRenderTarget(rt); gl.state.buffers.depth.setMask(true); gl.clear(); gl.render(scene, cam); gl.setRenderTarget(old); hide.forEach((o, i) => { o.visible = seen[i]; }); hide.low.forEach((q) => { q[0].geometry = q[1]; }); if (me) me.visible = seenMe; gl.shadowMap.needsUpdate = need; scene.matrixWorldAutoUpdate = auto;
   };
 }
 

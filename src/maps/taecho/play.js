@@ -15,19 +15,19 @@ export function surface(x, z, y) {
  * 가파른 바위벽은 기어오르지 못하고, 물은 허벅지 깊이까지만 들어간다.
  * 멈춰 세우지 않고 막힌 방향의 움직임만 빼므로 벽과 물가를 따라 미끄러지듯 걷는다. 날고 있을 때는 쉰다
  */
-export function buildPlay(world, uni) {
+export function buildPlay(world, uni, hide) {
   const last = { x: 1e9, z: 1e9 }; let who = null;
   const wall = { top: -1e9, bottom: -1e9, thin: true, inside: () => false, push(p) {
     if (!who) return; if (Math.hypot(p.x - last.x, p.z - last.z) > 0.6) { const near = Math.hypot(p.x - who.pos.x, p.z - who.pos.z) < 0.6; last.x = near ? who.pos.x : p.x; last.z = near ? who.pos.z : p.z; }
     const y = height(p.x, p.z), on = who.pos.y > y + 0.4; // 바위나 석회 턱 위에 서 있을 때는 발밑 비탈을 보지 않는다
     const [gx, gz] = grad(p.x, p.z, 0.5), s = Math.hypot(gx, gz) || 1e-6, deep = waterY(p.x, p.z) - y > WADE, dir = deep ? -1 : 1; if (deep || (s > STEEP && !on)) { const ux = (gx / s) * dir, uz = (gz / s) * dir, k = (p.x - last.x) * ux + (p.z - last.z) * uz; if (k > 0) { p.x -= ux * k; p.z -= uz * k; } }
-    last.x = p.x; last.z = p.z;
+    last.x = p.x; last.z = p.z; if (who.grounded) who.pos.y = Math.max(who.pos.y, height(p.x, p.z) - 0.07); // 가파른 곳을 뛰어도 발이 묻히지 않는다
   } };
   world.register(wall, BOUND.x, BOUND.z, Math.max(BOUND.rx, BOUND.rz) + 4);
   world.floors.push((x, z) => { const w = waterY(x, z); return w > -100 ? w - 0.62 : -1e9; }); // 하늘에서 깊은 물에 내려도 잠기지 않는다
   let wet = 0, pop = 0, sea = 0; const near = (list, p) => { let b = 1e9, o = null; for (const v of list) { const d = Math.hypot(v[0] - p.x, v[1] - p.z); if (d < b) { b = d; o = v; } } return [b, o]; };
   world.onUpdate(({ dt, player, live, sound }) => {
-    who = player; wall.top = player.flying ? -1e9 : 1e9; const p = player.pos, w = waterY(p.x, p.z), inW = live && w > p.y + 0.03 && p.y > w - 1; wet += ((inW ? 0.25 + Math.min(1, player.speed || 0) * 0.75 : 0) - wet) * (1 - Math.exp(-5 * dt)); uni.uPl.value.set(p.x, p.z, wet, U.uTime.value);
+    who = player; hide.me = player.root; wall.top = player.flying ? -1e9 : 1e9; const p = player.pos, w = waterY(p.x, p.z), inW = live && w > p.y + 0.03 && p.y > w - 1; wet += ((inW ? 0.25 + Math.min(1, player.speed || 0) * 0.75 : 0) - wet) * (1 - Math.exp(-5 * dt)); uni.uPl.value.set(p.x, p.z, wet, U.uTime.value);
     pop -= dt; if (pop < 0) { // 가까운 온천의 거품, 진흙의 둔탁한 퍽 소리
       const dm = poolD(p.x, p.z, MUD), dp = poolD(p.x, p.z, POOLS), mud = dm < dp && dm < 12, d = Math.max(0, mud ? dm : dp), k = clamp(1 - d / 13) ** 2; pop = 0.05 + Math.random() * (mud ? 0.35 : 0.22); if (k > 0.01) { const f = mud ? 90 + Math.random() * 90 : 230 + Math.random() * 420; sound.tone(f, mud ? 0.12 : 0.05 + Math.random() * 0.05, (mud ? 0.05 : 0.02) * k, { slide: f * (mud ? 0.55 : 1.9) }); if (mud) sound.burst(420, 0.05, 0.05 * k, 1.5); }
     }
