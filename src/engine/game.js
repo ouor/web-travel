@@ -31,7 +31,7 @@ export class Game {
     try { await def.build({ world, trail: this.trail, step }); world.finish(); } catch (e) { world.dispose(); throw e; }
     this.scene.add(world.scene); this.ambience.setWorld(world); this.trail.setWorld(world); this.sound.setWorld(world);
     this.times = resolveTimes(def); this.sky.set(this.times[0], true); this.player.setWorld(world, def.spawn); this.view.reset(def.spawn.yaw - Math.PI + 0.12, this.player.pos); this.place = null;
-    this.world = world; this.setPeople(this.people); this.frame(0); onProgress(1); return def;
+    await this.stage.warm(this.scene); this.world = world; this.setPeople(this.people); this.frame(0); onProgress(1); return def;
   }
   /** entry: characters.js 의 항목. 실패하면 지금 캐릭터가 그대로 남는다 */
   loadCharacter(entry, onProgress = () => {}) { return this.player.load(entry.url, entry.config, (e) => { if (e.total) onProgress(e.loaded / e.total); }); }

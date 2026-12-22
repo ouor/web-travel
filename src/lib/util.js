@@ -22,13 +22,18 @@ export function noise(x, y) {
 }
 export function fbm(x, y, o = 4) { let s = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { s += a * noise(x, y); n += a; x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; a *= 0.5; } return s / n; }
 
+const lines = new WeakMap(), RUN = 8;
+/** 꺾인 선을 납작한 배열로 펴고, 몇 토막마다 감싸는 상자를 둔다 */
+function flatten(pts) {
+  const n = pts.length - 1, seg = new Float64Array(Math.max(n, 0) * 5), boxes = []; for (let i = 0; i < n; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az; seg.set([ax, az, dx, dz, dx * dx + dz * dz], i * 5); if (i % RUN === 0) boxes.push(1e9, 1e9, -1e9, -1e9); const k = boxes.length - 4; boxes[k] = Math.min(boxes[k], ax, bx); boxes[k + 1] = Math.min(boxes[k + 1], az, bz); boxes[k + 2] = Math.max(boxes[k + 2], ax, bx); boxes[k + 3] = Math.max(boxes[k + 3], az, bz); }
+  const L = { n, seg, boxes: new Float64Array(boxes), size: pts.length }; lines.set(pts, L); return L;
+}
+/** 꺾인 선까지의 거리. 땅을 만들 때 수십만 번 불리니, 지금까지의 최단보다 먼 상자는 건너뛴다. pts 의 점은 만든 뒤 바꾸지 않는다 */
 export function polyDist(pts, x, z) {
-  let best = 1e9;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az;
-    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
-    const d = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2;
-    if (d < best) best = d;
+  let L = lines.get(pts); if (L === undefined || L.size !== pts.length) L = flatten(pts); const { n, seg, boxes } = L; let best = 1e18;
+  for (let b = 0, i = 0; i < n; b += 4, i += RUN) {
+    const ex = Math.max(boxes[b] - x, 0, x - boxes[b + 2]), ez = Math.max(boxes[b + 1] - z, 0, z - boxes[b + 3]); if (ex * ex + ez * ez >= best) continue;
+    for (let j = i * 5, e = Math.min(i + RUN, n) * 5; j < e; j += 5) { const px = x - seg[j], pz = z - seg[j + 1], dx = seg[j + 2], dz = seg[j + 3]; let t = (px * dx + pz * dz) / seg[j + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const qx = px - dx * t, qz = pz - dz * t, d = qx * qx + qz * qz; if (d < best) best = d; }
   }
   return Math.sqrt(best);
 }

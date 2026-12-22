@@ -7,12 +7,14 @@ import { lerp } from '../lib/util.js';
 export class Stage {
   constructor(canvas, touch) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false }));
-    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
+    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false; r.debug.checkShaderErrors = import.meta.env.DEV;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1500); this.post = new Post(r, this.camera);
     this.ratio = this.full = Math.min(devicePixelRatio, touch ? 1.25 : 1.5);
     this.slow = 0; this.frames = 0; this.level = 0; this.trial = null; this.settled = false;
     addEventListener('resize', () => this.resize()); this.resize();
   }
+  /** 셰이더를 미리 한꺼번에 컴파일한다. 하나씩 기다리지 않고 드라이버가 나란히 처리하게 둔다 */
+  async warm(what, scene = null) { const r = this.renderer; r.setRenderTarget(this.post.main); const done = r.compileAsync(what, this.camera, scene); r.setRenderTarget(null); await done; }
   resize() {
     const w = innerWidth, h = innerHeight; if (!w || !h) return; const { renderer: r, camera: c } = this;
     r.setPixelRatio(this.ratio); r.setSize(w, h, false); c.aspect = w / h; c.fov = w < h ? 62 : 48; c.updateProjectionMatrix();
