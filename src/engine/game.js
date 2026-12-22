@@ -10,7 +10,7 @@ import { Ambience } from './ambience.js';
 import { Trail } from './trail.js';
 import { Sky } from './sky.js';
 import { Sound } from './audio.js';
-import { resolveTimes } from './times.js';
+import { inOrder, resolveTimes } from './times.js';
 
 const DUST = { dirt: 0x6b5a45, leaves: 0xb5622a, grass: 0x5c6b3a }, pause = () => new Promise((r) => setTimeout(r, 0));
 
@@ -30,7 +30,7 @@ export class Game {
     const world = new World(def, this.materials), step = async (k) => { onProgress(k); await pause(); };
     try { await def.build({ world, trail: this.trail, step }); world.finish(); } catch (e) { world.dispose(); throw e; }
     this.scene.add(world.scene); this.ambience.setWorld(world); this.trail.setWorld(world); this.sound.setWorld(world);
-    this.times = resolveTimes(def); this.sky.set(this.times[0], true); this.player.setWorld(world, def.spawn); this.view.reset(def.spawn.yaw - Math.PI + 0.12, this.player.pos); this.place = null;
+    const times = resolveTimes(def); this.times = inOrder(times); this.sky.set(times[0], true); this.player.setWorld(world, def.spawn); this.view.reset(def.spawn.yaw - Math.PI + 0.12, this.player.pos); this.place = null;
     await this.stage.warm(this.scene); this.world = world; this.setPeople(this.people); this.frame(0); onProgress(1); return def;
   }
   /** entry: characters.js 의 항목. 실패하면 지금 캐릭터가 그대로 남는다 */
@@ -46,7 +46,6 @@ export class Game {
   get hasPeople() { return !!this.world?.folk.children.length; }
   get timeOfDay() { return this.times.find((t) => t.id === this.sky.name); }
   setTime(t) { this.sky.set(t); }
-  nextTime() { const i = this.times.indexOf(this.timeOfDay); this.setTime(this.times[(i + 1) % this.times.length]); }
 
   onStep(side, x, z, yaw, force) {
     const { world, player } = this, g = player.ground(x, z, player.pos.y), kind = world.surfaceAt(x, z, g), road = world.roadDist(x, z) < 0;

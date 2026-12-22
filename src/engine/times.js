@@ -11,6 +11,9 @@ export const TIMES = {
   night: { label: '밤', toon: 0.6, az: 150, el: 42, sun: c(0x9db8ff), si: 0.85, hs: c(0x5068a8), hg: c(0x46527c), hi: 0.8, fog: c(0x16213d), fd: 0.0072, hi_: c(0x070d22), lo: c(0x24345e), glow: c(0x6f86c8), lamp: 1, star: 1, exp: 1.25, cloud: 0.42, snow: 0.8, moon: 1 },
 };
 
+const ORDER = ['dawn', 'morning', 'fog', 'day', 'dusk', 'night'];
+/** 하루의 순서대로. 어느 맵에서나 숫자 키와 메뉴의 차례가 같다 */
+export const inOrder = (times) => { const at = (t) => { const i = ORDER.includes(t.id) ? ORDER.indexOf(t.id) : ORDER.indexOf(t.icon); return i < 0 ? ORDER.length : i; }; return [...times].sort((a, b) => at(a) - at(b)); };
 /** 맵의 times 설정을 시간대 목록으로 바꾼다. 값만 덮어쓰거나 새 시간대를 만들 수 있다 */
 export function resolveTimes(def) {
   const over = def.lighting ?? {};

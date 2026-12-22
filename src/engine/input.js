@@ -1,11 +1,11 @@
 /** 키보드·마우스·터치를 이동 벡터와 동작 이름으로 바꾼다 */
-export const ACTIONS = { Space: 'jump', KeyE: 'sit', KeyQ: 'wave', KeyR: 'time', KeyV: 'view' }; // Esc 메뉴는 main.js 가 맡는다
+export const ACTIONS = { Space: 'jump', KeyE: 'sit', KeyR: 'wave', Tab: 'view' }, NUMBER = /^(?:Digit|Numpad)([1-9])$/; // 숫자는 시간대. // Esc 메뉴는 main.js 가 맡는다
 
 export class Input {
   constructor(canvas, touch, { onAction, onTurn: turn, onZoom }) {
     Object.assign(this, { canvas, touch, live: false, keys: new Set(), stick: { x: 0, y: 0 }, move: { x: 0, y: 0 }, run: false, lift: false, held: false, cam: null, sensitivity: 1 }); const onTurn = (x, y, k) => turn(x, y, k * this.sensitivity);
     const { keys, stick } = this, el = document.querySelector('#stick'), knob = el.firstElementChild;
-    addEventListener('keydown', (e) => { if (!this.live || e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]); if (this.live) keys.add(e.code); });
+    addEventListener('keydown', (e) => { if (!this.live || e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault(); const n = NUMBER.exec(e.code); if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]); else if (!e.repeat && n) onAction('time', +n[1] - 1); if (this.live) keys.add(e.code); });
     addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
     let sid = null, lid = null, pid = null, s0 = [0, 0], l0 = [0, 0], p0 = [0, 0]; // 왼손 이동, 오른손 시점, 거리 조절용 둘째 손가락
     document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === canvas; document.body.classList.toggle('locked', on); if (!on && this.live) onAction('menu'); }); // 커서가 잠긴 동안의 Esc 는 브라우저가 가져가므로 풀린 것을 보고 메뉴를 연다

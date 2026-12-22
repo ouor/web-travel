@@ -50,8 +50,8 @@ function openDock() { if (dock.open || opening || !game) return; openedAt = perf
 function closeDock(resume = true) { if (!dock.open) return; dock.hide(); menuButton(); document.activeElement?.blur(); if (resume && entered) game.resume(); }
 function start() { if (opening || !map || entered) return; closeDock(false); entered = true; body.classList.add('walking'); $('#start').blur(); game.enter(); }
 function toggleView() { game.view.toggle(); memory.set('first', game.view.first ? 1 : 0); }
-function showTimes() {
-  if (game.times.length < 2) return; game.nextTime(); const now = game.timeOfDay;
+function showTimes(n) {
+  const now = game.times[n]; if (!now) return; game.setTime(now);
   $('#times').replaceChildren(...game.times.map((t) => { const i = document.createElement('i'); i.innerHTML = timeIcon(t); i.classList.toggle('now', t === now); return i; })); $('#say').textContent = now.label; flash($('#times'), 1500);
 }
 const actions = { jump: () => game.player.jump(), wave: () => game.player.doWave(), sit: () => game.player.toggleSit(), view: toggleView, time: showTimes, menu: openDock };
@@ -68,7 +68,7 @@ addEventListener('drop', (e) => { e.preventDefault(); drags = 0; dragging(false)
 async function boot() {
   const want = query.get('map') ?? memory.get('map'), first = MAPS.find((m) => m.id === want) ?? MAPS[0]; cover(first);
   await Promise.allSettled([loadCharacterList().catch((e) => console.error(e)), ...[400, 700].map((w) => document.fonts.load(`${w} 40px "Gowun Batang"`, first.name))]); // 목록을 못 받아도 맵은 연다
-  game = new Game($('#view'), { touch, onAction: (a) => actions[a](), onPlace: (n) => { $('#say').textContent = n; } });
+  game = new Game($('#view'), { touch, onAction: (a, n) => actions[a](n), onPlace: (n) => { $('#say').textContent = n; } });
   try { const s = JSON.parse(memory.get('sound')); if (s) game.sound.set(s.on, s.volume); } catch { /* 예전 값 */ } game.input.sensitivity = +memory.get('look') || 1; game.setPeople(memory.get('people') === '1'); if (memory.get('first') === '1') game.view.toggle();
   if (import.meta.env.DEV) window.dbg = devTools(game);
   const saved = memory.get('character'), c = CHARACTERS.find((x) => x.id === saved) ?? CHARACTERS[0];
